@@ -44,6 +44,29 @@ installed, and requires no training.
 Using a model for allocation would be slower, non-deterministic and
 untestable. Drawing this line was the main design work.
 
+The manager still gets an AI moment, on the right side of the line: after the
+algorithm decides, a model reads the finished roster and writes one plain
+sentence about it — "Sam and Alex cover the weekend. Friday evening is one
+short: only Jo was free and they are at their contract limit." It narrates a
+decision it did not make. That demonstrates the line rather than asserting it.
+
+## Which model: deliberately undecided
+
+Not chosen yet, and not guessed. Parsing is the one place this product claims
+AI is load-bearing, so it is the one place worth measuring.
+
+Candidates will be scored against hand-labelled sentences, with the error
+types kept apart rather than averaged: inventing availability puts a person on
+a shift they never agreed to, while inventing unavailability only costs a gap.
+A single accuracy number would hide the dangerous one. The other thing scored
+separately is whether a model reliably distinguishes "did not mention Monday"
+from "cannot work Monday" — the failure that silently wipes a week when
+somebody amends their answer.
+
+Nothing is blocked by the delay: every network call sits behind one interface
+with a canned stand-in, so the loop, the tests and the demo all run without a
+model. The eval design is in SPEC.md §7; results and the choice land here.
+
 ## In scope
 
 Availability capture, review and edit, allocation, confirmation.
