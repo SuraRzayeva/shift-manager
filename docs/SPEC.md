@@ -562,8 +562,11 @@ export function createAiClients(): { parser: AvailabilityParser; explainer: Rost
 | `liveParser.ts`, `liveExplainer.ts` | The one provider-specific pair. Swapping providers replaces these two files and nothing else |
 | `fakeParser.ts`, `fakeExplainer.ts` | Canned answers. Used by tests, and by the app whenever no key is present |
 
-`createAiClients()` returns the live pair when `EXPO_PUBLIC_MODEL_API_KEY` is set and the
-fakes otherwise.
+`createAiClients()` returns the live pair when `EXPO_PUBLIC_MODEL_API_KEY` is set **and
+`modelConfig.MODEL_ID` names a model**, and the fakes otherwise. Both conditions matter: a
+key alone cannot switch on a provider that §7 has not chosen yet, so until §13 resolves,
+the fakes serve every caller whether a key is present or not. `hasLiveModel()` exposes
+that predicate.
 
 **`fakeParser`** looks the input up in `DEMO_SUBMISSIONS` (§5.1) by normalised sentence.
 On a miss it returns a small plausible patch — two or three weekday-evening slots — never
