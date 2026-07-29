@@ -4,8 +4,9 @@ Build order and checkpoints for [SPEC.md](./SPEC.md). Section numbers refer to S
 are not restated here. Where this plan and the spec disagree, the spec wins; if the spec is
 wrong, it gets fixed there first (CLAUDE.md).
 
-**Status: 11 of 12 steps done.** `npm run verify` green. The app runs. Two things
-outstanding, listed at the bottom — one needs a human, one needs an API key.
+**Status: 11 of 12 steps done, plus an unplanned design pass (11a).** `npm run verify`
+green, 144 tests, no dependencies added, the app runs. Three things outstanding, listed at
+the bottom: one needs a human, one needs a go-ahead, one needs an API key.
 
 ## Starting state (for reference)
 
@@ -103,6 +104,33 @@ checked by injecting a violation and confirming it failed.
 `CaptureScreen` was removed with #38; `ReviewScreen` became `AvailabilityScreen`, the tap
 grid, which is now the only capture surface.
 
+### 11a. Design iteration — after Checkpoint F — **done**
+
+Not in the original plan. It followed from looking at the built screens, which is the
+only way most of these could have been found:
+
+- Token layer rebuilt: brighter canvas, iOS type scale, soft elevation, and states as a
+  tint-plus-ink pair instead of saturated fills — which also fixed a real 3.4:1 contrast
+  failure on amber.
+- Palette softened to pastel, and `unavailable` separated from `short` (#28 revised).
+- Capture path reduced to the tap grid alone (#38), `CaptureScreen` unwired.
+- `WeekGrid` restructured into day-rows, which is what makes the whole week fit one screen.
+- `EmployeeHome` merged its two lists into one grid; confirm happens in the calendar.
+- Icons: Unicode glyphs in fixed centred boxes with per-glyph optical scaling; chevrons
+  drawn from borders rather than scaled from a font; a sun/moon pair tried and removed.
+- Motion: enter transition, spring press, change pulse, skeleton breathe — all `Animated`,
+  all native-driver.
+- Launch screen fits all four cards without scrolling.
+
+Three lessons worth keeping:
+
+1. **A new file needs a Metro restart.** `tsc` stays green while the app fails with
+   `Requiring unknown module`. Cost us three false alarms.
+2. **Glyph metrics are not comparable across Unicode blocks.** Anything geometric should be
+   drawn, not scaled out of a typeface.
+3. **A convincing skeleton is a trap.** The first one mirrored the real grid and people
+   tapped it instead of the button.
+
 ### 12. Walk the demo — §14 — **outstanding, needs a human**
 
 Acts 1 and 2 end to end, then Reset, then the determinism check, then the offline check.
@@ -137,7 +165,10 @@ picked (§13) — no eval gates it any more.
 
 ## Still open
 
-- **Step 12** — someone walking the demo.
+- **Step 12** — someone walking the demo. Every screen is verified to render against real
+  seeded state, but nobody has tapped through the flows; `simctl` cannot inject touches.
+- **Delete the orphaned parser code** — 324 lines listed in SPEC §15. Blocked on a
+  go-ahead, and blocking two smaller cleanups behind it.
 - **Which model writes the explanation** (§13). Not gated on anything; the app ships on
   `fakeExplainer`.
 - **Nothing is committed to git yet.**

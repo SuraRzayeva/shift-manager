@@ -138,6 +138,26 @@ Availability capture by tapping, edit, allocation, confirmation.
 - LLM parsing of availability, and voice input: built, measured against the grid,
   removed. See the input section above.
 
+## Two more things the screen changed
+
+Both were designed one way, built, and corrected against a real device. Recorded
+because they are product decisions, not styling.
+
+**A resting state is not a rejection.** "Cannot work Saturday" originally shared a
+colour with "this shift is understaffed", on the reasoning that a person's answer
+and a shift's deficit never need comparing. Opening the picker on an untouched week
+disproved it: fourteen alarm-coloured cells reading "Can't" — fourteen rejections
+the employee had not made. The resting state is now neutral, and understaffed is
+the only warning colour left. The employee's first impression of the product is a
+blank form, not a wall of refusals.
+
+**One week, not two lists.** Shifts and availability started as separate sections,
+which made the same Tuesday appear twice and put "accept this shift" nowhere near
+the week it belonged to. They are now one grid: the employee's availability
+recedes, the shifts they were given come forward, and accepting is a tap on the day
+itself. Declining stays outside the grid on purpose — it is destructive and carries
+a note, so it must never be the same tap that accepts.
+
 ## How we'd know it worked
 
 - Leading: % of employees submitting availability each cycle.

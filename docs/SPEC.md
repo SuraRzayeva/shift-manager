@@ -310,9 +310,11 @@ export function submissionStatus(
 ```
 
 `mergeAvailability` overwrites only the slots present in `patch` and leaves everything else
-at its prior value. With #38 its remaining callers are the seed (§5.1) and setting a whole
-day from one tap; `rawText` is retained as a free-text note field but nothing writes to it
-in the app any more.
+at its prior value. With #38 its only remaining caller is the seed (§5.1) — the app itself
+edits one session at a time through `applyManualEdit`.
+
+`Availability.rawText` is **vestigial** and slated for removal: it existed to keep every
+sentence an employee submitted, and there are no sentences now. See §15.
 
 `submissionStatus` counts employees only; the manager is never "missing".
 
@@ -903,3 +905,26 @@ a bad connection, which is what the old parse-failure fallback (#7) existed to a
 
 The keyed check that used to sit here is gone with §7: there is no parse to compare against
 a real model.
+
+---
+
+## 15. Known deviations from this spec
+
+Stated rather than left to be discovered. Everything here is a consequence of #38 removing
+the parser, and all of it is deletion rather than design.
+
+| Deviation | Detail |
+| --- | --- |
+| Orphaned parser code still in the tree | `src/domain/parseWire.ts` (81 lines), `__tests__/parseWire.test.ts` (118), `src/screens/CaptureScreen.tsx` (75), `src/ai/fakeParser.ts` (37), `src/ai/parser.ts` (13) |
+| `createAiClients()` still returns a parser | Nothing calls it — `App.tsx` has no parse path — but it is still constructed, bundled and typechecked |
+| `DemoSubmission.sentence` | §5.1 specifies `label`. The code still says `sentence`, whose only purpose was to be matched by `fakeParser` |
+| `Availability.rawText` | §2 and §4.4 describe it as vestigial. It is written only by `mergeAvailability`, which only the seed calls |
+| `fakeAi.test.ts` parser cases | Test the fake parser, which is due for removal |
+
+These are deliberately listed together because they come out together: the last three cannot
+be cleaned up while the first two exist, since the tests and the `sentence` field are what
+the orphaned parser consumes.
+
+**The app is unaffected.** None of this is reachable from any screen — the capture path is
+the grid and nothing else. It is dead weight in the repository, not a defect in the
+product.
