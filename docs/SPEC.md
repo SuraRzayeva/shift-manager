@@ -12,14 +12,14 @@ Read <https://docs.expo.dev/versions/v57.0.0/> before writing code (see AGENTS.m
 
 | # | Decision | Why |
 | --- | --- | --- |
-| 1 | Availability is a **day × named-slot grid** (14 slots), not time intervals | The model picks from a closed set, so its output is validatable and allocation is a dictionary lookup instead of interval arithmetic |
-| 2 | **Tri-state** per slot: `unavailable` / `available` / `preferred` | Models "not Thursday, but any weekend" on one axis. `preferred` only breaks ties — it never overrides coverage |
-| 3 | Employee **always** reviews an editable draft before save | Wrong parses become the employee's to catch, not the manager's. One extra tap on every submission, deliberately |
-| 4 | Second submission **merges** — only mentioned slots change | How people actually amend by text. Forces the wire format in #5 |
-| 5 | Wire format is **dense**: all 14 keys, 4th value `unmentioned` | Makes "the model omitted a slot" a detectable validation error instead of silent data loss |
-| 6 | Wire validation is a **hand-written pure function** in `src/domain/` | No new dependency for 14 known enum keys, and the fuzziest input in the system gets unit tests |
-| 7 | Parse failure **falls through to the manual grid** | Submission never fails. The riskiest assumption is that employees submit at all — that can't be gated on network quality in a break room |
-| 8 | `src/ai/` sits behind an **injected interface + canned fake** | `npm run verify` needs no network and no key; a reviewer can clone this and demo it keyless. Also makes the provider swappable — see #25 |
+| 1 | Availability is a **day × named-slot grid** (14 slots), not time intervals | A closed set means allocation is a dictionary lookup instead of interval arithmetic, and the whole week fits one screen as tappable chips |
+| 2 | **Tri-state** per slot: `unavailable` / `available` / `preferred` | Expresses "any weekend, not Thursday" on one axis. `preferred` only breaks ties — it never overrides coverage |
+| 3 | Nothing is stored until an explicit **Save** | The grid is a live draft. The employee sees exactly what will be saved before it is, and can back out |
+| 4 | ~~Second submission **merges** — only mentioned slots change~~ | **Withdrawn with #38.** Merge semantics existed because a sentence spoke to only part of the week. A tap edits one session directly, so there is nothing to merge |
+| 5 | ~~Wire format is **dense**: all 14 keys, 4th value `unmentioned`~~ | **Withdrawn with #38.** No model output to validate |
+| 6 | ~~Wire validation is a **hand-written pure function**~~ | **Withdrawn with #38.** Nothing to validate |
+| 7 | ~~Parse failure **falls through to the manual grid**~~ | **Withdrawn with #38.** The grid is now the only path, so there is no failure mode to fall back from — which is the point |
+| 8 | `src/ai/` sits behind an **injected interface + canned fake** | Now the explainer only (#22). `npm run verify` needs no network and no key; a reviewer can clone this and demo it keyless |
 | 9 | Allocator is **greedy, scarcest slot first** | Linear, trivially testable, and every assignment has a one-line reason. Not provably optimal — accepted |
 | 10 | Uncoverable slots return **typed gaps** with a reason and near-misses | The manager sees *why* Sunday is short, which is the reconciliation work we set out to remove |
 | 11 | **Publishing freezes the board.** Before publish a draft re-runs freely; after publish *every* existing assignment is pinned — pending as well as confirmed | Nothing an employee has been told is ever silently moved. A re-run after publish can only fill gaps. See §4.3 |
@@ -36,20 +36,23 @@ Read <https://docs.expo.dev/versions/v57.0.0/> before writing code (see AGENTS.m
 | 22 | The allocator decides; **AI explains** the result | Keeps the doc's central claim intact and *demonstrates* the line rather than asserting it |
 | 23 | Seed week is **coverable**; the gap appears from a live decline | Both the full-green and the short states render, and neither is faked by rigged seed data |
 | 24 | Late amendment: **confirmed locks, pending auto-declines** | Availability keeps changing (the premise), but a confirmed commitment isn't silently revoked |
-| 25 | **Model and provider deliberately undecided**; one file pair is provider-specific | No Anthropic key available. The whole app builds and tests against the fake, so the choice is deferrable to an eval (§7) rather than a guess |
-| 26 | Eval scores **invented availability separately** from invented unavailability | One is putting someone on a shift they never agreed to; the other costs a gap. Averaging them hides the dangerous one |
+| 25 | **Model and provider deliberately undecided** for the explainer | No key available, and prose quality is no longer a load-bearing claim, so there is nothing worth an eval. The app ships on `fakeExplainer` |
+| 26 | ~~Eval scores **invented availability separately** from invented unavailability~~ | **Withdrawn with #38.** Both failure modes belonged to the parser. A tap cannot invent an answer the employee did not give — which is the strongest thing to be said for it |
 | 27 | `preferred` is a **deeper shade of the available green** | It's a stronger form of "yes", not a third category. A third hue would compete with `confirmed` blue |
 | 28 | `short` **reuses the unavailable red**; partial vs empty is shown in **text** | Person-states and shift-states never need comparing inside one component, and the colour+label rule makes it unambiguous |
 | 29 | `explanation` is **cleared whenever coverage changes** | Otherwise the AI's sentence describes a roster that no longer exists — a stale line on stage during Act 2 |
 | 30 | `publish` is **idempotent**; there is no second publish | Once the roster is out, later fills are visible immediately. A "republish" step would carry no meaning |
 | 31 | Employees see **no assignments before publish** | The manager's draft is private. Enforced in domain, not left to a screen |
-| 32 | Eval covers a **cheap and a strong model from each provider** | Four models is a clean 2×2 for maybe 180 calls. The real question is whether the cheap tier holds the unmentioned rule (§7.2) |
-| 33 | Network calls use **plain `fetch`**, no provider SDK | Two POSTs, a validator we already own, and React Native makes Node-first SDKs a real risk for no matching gain |
-| 34 | The eval runs on **jest with its own config** | jest and ts-jest are already installed and already handle TypeScript. Zero new dependencies |
-| 35 | Voice is the **platform keyboard's dictation button** | A native speech module would likely need a development build, breaking the README's "scan the QR code with Expo Go" path — which is one of this prototype's real strengths |
+| 32 | ~~Eval covers a **cheap and a strong model from each provider**~~ | **Withdrawn with #38.** The eval measured parse accuracy. No parser, nothing to measure |
+| 33 | Network calls use **plain `fetch`**, no provider SDK | One POST for the explainer. React Native makes Node-first SDKs a real risk for no matching gain |
+| 34 | ~~The eval runs on **jest with its own config**~~ | **Withdrawn with #38.** No eval |
+| 35 | ~~Voice is the **platform keyboard's dictation button**~~ | **Withdrawn with #38.** No text input to dictate into |
+| 36 | The **tap grid is the only** capture path | Fourteen sessions on one screen, ~4 taps, no keyboard, no network, nothing to check afterwards. See #38 |
+| 37 | ~~Both paths land on the **same grid**~~ | **Withdrawn with #38.** There is one path |
+| 38 | **No LLM parsing and no voice input.** Availability is picked, not described | The premise was that WhatsApp — free, installed, zero training — is the competitor, so matching its text-and-voice affordance was table stakes. Building both revealed the opposite: a one-screen tap grid is *fewer* actions than typing or dictating a sentence, and lower risk with it. It beats WhatsApp on the axis that actually matters rather than tying on WhatsApp's own terms. Full reasoning in decisions.md |
 
-**Net effect of #33–35: the prototype adds no dependencies at all.** For something a
-reviewer will clone and run, that is worth protecting.
+**Net effect: the prototype adds no dependencies at all.** For something a reviewer will
+clone and run, that is worth protecting.
 
 ---
 
@@ -73,13 +76,7 @@ export type User = {
 /** Stored preference. Three states. */
 export type SlotPref = 'unavailable' | 'available' | 'preferred'
 
-/** Wire preference. Four states — `unmentioned` never reaches storage. */
-export type WireSlotPref = SlotPref | 'unmentioned'
-
-/** Model output: every SlotId present. Absence is a validation error. */
-export type WirePatch = { slots: Record<SlotId, WireSlotPref> }
-
-/** Post-validation: only the slots the sentence actually spoke to. */
+/** A partial set of slots — used to seed the demo and to set a whole day at once. */
 export type AvailabilityPatch = Partial<Record<SlotId, SlotPref>>
 
 export type Availability = {
@@ -167,38 +164,25 @@ rule is about *AsyncStorage*, and `seed.ts` is pure data with no I/O in it.
 ```ts
 export const WEEK_ID: string                       // '2026-W31'
 export const DEADLINE_LABEL: string                // 'closes Fri 18:00' — display only
+export const WEEK_LABEL: string                    // 'Week 31' — display only, so no screen
+                                                   // has to pick WEEK_ID apart
 export const SLOT_IDS: readonly SlotId[]           // 14, fixed order mon-am … sun-pm
 export function slotLabel(slotId: SlotId): string   // 'Mon morning'
+export function slotDayLabel(slotId: SlotId): string     // 'Mon'
+export function slotPartLabel(slotId: SlotId): string    // 'Morning'
+export function slotsByDay(): { day: Weekday; label: string; slots: SlotId[] }[]  // drives the grid
 export function emptySlots(): Record<SlotId, SlotPref>   // every slot 'unavailable'
 ```
 
 `emptySlots()` defaults to `unavailable`: the absence of a statement is never read as
 consent. `SLOT_IDS` order is the deterministic tiebreak for slot ordering in §4.3.
 
-### 4.2 `parseWire.ts`
+### 4.2 ~~`parseWire.ts`~~ — removed with #38
 
-```ts
-export type ParseFailure = {
-  kind: 'not-an-object' | 'missing-slot' | 'unknown-key' | 'bad-value'
-  detail: string
-}
-
-export type WireParseResult =
-  | { ok: true; patch: AvailabilityPatch }
-  | { ok: false; error: ParseFailure }
-
-export function parseWireResponse(raw: unknown): WireParseResult
-```
-
-Validates that `raw` is an object with a `slots` object holding **exactly** the 14
-`SlotId` keys, each one of the four `WireSlotPref` values. Then drops every
-`unmentioned` entry and returns the sparse `AvailabilityPatch`. This is the only place
-the 4-state wire type becomes the 3-state stored type.
-
-The provider enforces the same schema server-side (§6.3), so this looks redundant. It
-isn't: it also covers a truncated response, a refusal, a length cut-off, a proxy
-returning HTML, and the fake parser — and CLAUDE.md requires every domain function to
-have a test. It is also the scoring gate for the eval (§7).
+Validated a model's dense 14-key response into a sparse patch. With no model there is no
+wire format, so the file, its types (`WireSlotPref`, `WirePatch`) and its twelve tests are
+gone. Section number retained so every `§4.x` reference elsewhere still points where it
+did.
 
 ### 4.3 `allocate.ts`
 
@@ -324,8 +308,10 @@ export function submissionStatus(
 ): { submitted: number; total: number; missing: UserId[] }
 ```
 
-`mergeAvailability` overwrites only the slots present in `patch`, appends `rawText`, and
-leaves everything else at its prior value — decision #4, resting on #5.
+`mergeAvailability` overwrites only the slots present in `patch` and leaves everything else
+at its prior value. With #38 its remaining callers are the seed (§5.1) and setting a whole
+day from one tap; `rawText` is retained as a free-text note field but nothing writes to it
+in the app any more.
 
 `submissionStatus` counts employees only; the manager is never "missing".
 
@@ -446,8 +432,8 @@ export const SHIFTS: Shift[]              // demand template; never mutated
 
 export type DemoSubmission = {
   employeeId: UserId
-  sentence: string
-  patch: AvailabilityPatch                // the correct parse, hand-written
+  label: string                           // 'Weekends only' — describes the pattern, for the demo script
+  patch: AvailabilityPatch                // the availability itself, hand-written
 }
 export const DEMO_SUBMISSIONS: DemoSubmission[]   // exactly three
 
@@ -458,15 +444,11 @@ Four users: one manager (`contractShifts: 0`, never a candidate) and three emplo
 with **different** contract shifts, so the roster shows a realistic full-time/student
 mix rather than three interchangeable people.
 
-**`DEMO_SUBMISSIONS` is the single definition of the demo script**, and it has three
-consumers that must not drift apart:
-
-- `fakeParser` (§6.1) matches on `sentence` and returns `patch`
-- `seed.test.ts` (§10) applies the patches to assert the demo invariant
-- `evals/cases.ts` (§7.3) includes them, so a green eval also certifies the demo
-
-Defining them in three places would guarantee they eventually disagree, and the failure
-would surface on stage.
+**`DEMO_SUBMISSIONS` is the single definition of the demo script.** With #38 it has one
+consumer — `seed.test.ts` (§10) applies the patches to assert the demo invariant — where it
+previously also fed `fakeParser` and the eval cases. Keeping it as the single definition
+still matters: the seed numbers and the demo script have to agree, and that agreement is
+what `seed.test.ts` guards.
 
 Total `requiredHeadcount` must sit just under total employee capacity — coverable with
 slack, per decision #23. Exact numbers were tuned until `seed.test.ts` passed; that test
@@ -523,23 +505,17 @@ the session. Retry and conflict handling are out of scope (§12).
 
 ## 6. `src/ai/` (the only network surface)
 
-**The model and provider are deliberately undecided** — decision #25. There is no
-Anthropic key available; the candidates are OpenAI and Gemini models, chosen by the eval
-in §7. Everything here except §6.3's envelope is provider-neutral, and the whole app
-builds, demos and tests without any of it.
+With #38 this layer holds **only the explainer**. The parse seam, the live/fake parser pair
+and the request envelope for them are gone.
 
-### 6.1 Seams
+**The model and provider remain deliberately undecided** — decision #25. There is no key
+available, and unlike the parser, prose quality is not a load-bearing claim: the roster is
+already decided before the model sees it, and `fakeExplainer` is what ships. So there is
+nothing here worth an eval, and nothing blocked on one.
+
+### 6.1 Seam
 
 ```ts
-// src/ai/parser.ts
-export type ParseOutcome =
-  | { ok: true; patch: AvailabilityPatch }
-  | { ok: false; reason: 'no-key' | 'network' | 'bad-response'; detail?: string }
-
-export interface AvailabilityParser {
-  parse(text: string, weekId: string): Promise<ParseOutcome>
-}
-
 // src/ai/explain.ts
 export type ExplainInput = {
   assignments: Assignment[]
@@ -552,160 +528,80 @@ export interface RosterExplainer {
 }
 
 // src/ai/index.ts
-export function createAiClients(): { parser: AvailabilityParser; explainer: RosterExplainer }
+export function createAiClients(): { explainer: RosterExplainer }
+export function hasLiveModel(): boolean
 ```
 
 | File | Role |
 | --- | --- |
-| `parser.ts`, `explain.ts` | Interfaces and result types. Provider-neutral, permanent |
-| `modelConfig.ts` | **The only place a model ID, endpoint or parameter appears.** Filled in from §7's result |
-| `liveParser.ts`, `liveExplainer.ts` | The one provider-specific pair. Swapping providers replaces these two files and nothing else |
-| `fakeParser.ts`, `fakeExplainer.ts` | Canned answers. Used by tests, and by the app whenever no key is present |
+| `explain.ts` | Interface and input type. Provider-neutral, permanent |
+| `modelConfig.ts` | **The only place a model ID, endpoint or parameter appears.** Still unfilled (§13) |
+| `liveExplainer.ts` | The one provider-specific file. Swapping providers replaces it and nothing else |
+| `fakeExplainer.ts` | Template prose. Used by tests, and by the app whenever no model is configured |
 
-`createAiClients()` returns the live pair when `EXPO_PUBLIC_MODEL_API_KEY` is set **and
-`modelConfig.MODEL_ID` names a model**, and the fakes otherwise. Both conditions matter: a
-key alone cannot switch on a provider that §7 has not chosen yet, so until §13 resolves,
-the fakes serve every caller whether a key is present or not. `hasLiveModel()` exposes
-that predicate.
+`createAiClients()` returns the live explainer when `EXPO_PUBLIC_MODEL_API_KEY` is set
+**and `modelConfig.MODEL_ID` names a model**, and the fake otherwise. Both conditions
+matter: a key alone cannot switch on a provider that has not been chosen, so until §13
+resolves, the fake serves every caller whether a key is present or not. `hasLiveModel()`
+exposes that predicate.
 
-**`fakeParser`** looks the input up in `DEMO_SUBMISSIONS` (§5.1) by normalised sentence.
-On a miss it returns a small plausible patch — two or three weekday-evening slots — never
-an empty one. An empty patch would open a blank grid and read as a bug to anyone typing
-their own sentence during a demo.
+**`fakeExplainer`** builds its sentence from a template over `assignments` and `gaps`, so it
+is deterministic and can be asserted in a test.
 
-**`fakeExplainer`** builds its sentence from a template over `assignments` and `gaps`, so
-it is deterministic and can be asserted in a test.
-
-Neither interface throws. Failure is a value, which is what lets the review screen fall
-through to the manual grid (decision #7) instead of the app showing an error.
+The interface never throws. Failure is a value, so the manager screen always has prose.
 
 ### 6.2 Transport — plain `fetch`
 
-Decision #33. Not only to avoid installing something without asking: this runs in React
-Native, and provider SDKs are written for Node first, so adopting one means taking on
-polyfill risk for what is two POST requests. The usual payoff — typed errors and typed
-schema config — is small here, because `parseWireResponse` already does the real safety
-work and the failure taxonomy has exactly three outcomes.
+Decision #33. This runs in React Native, and provider SDKs are written for Node first, so
+adopting one means taking on polyfill risk for what is now a single POST request.
 
-The eval harness runs in Node rather than on a phone, so it could use an SDK; that would
-be a separate, contained decision and is not currently planned.
+### 6.3 ~~The parse request~~ — removed with #38
 
-### 6.3 The parse request
-
-Provider-specific, so written once §7 has a winner. What is **fixed now**, independent of
-provider:
-
-- **The schema.** One object with a single `slots` property, whose 14 properties are the
-  `SlotId`s, each constrained to the enum
-  `['unavailable','available','preferred','unmentioned']`, with all 14 listed as required
-  and additional properties forbidden at both levels. Both OpenAI's structured outputs
-  and Gemini's response-schema mode express exactly this shape; the syntax differs and
-  gets verified against current provider docs at implementation time.
-- **The system prompt** must state: return all 14 keys; use `unmentioned` for any slot
-  the sentence did not speak to; never infer availability from silence.
-- **Response handling, in this order:**
-  1. HTTP not ok → `{ ok: false, reason: 'network' }`. Auth and rate-limit failures land
-     here too — the user-facing outcome is identical: the grid opens.
-  2. The response was refused, filtered, or cut off by a length limit → `bad-response`.
-     Checked **before** reading any content, because on those paths the content field is
-     empty or partial.
-  3. Parse the text as JSON, hand to `parseWireResponse`, map its result.
-- **Sampling is set for determinism, not variety.** This is extraction, not writing.
-
-Fixing the schema and the failure taxonomy now is what makes the provider choice a
-one-file change later.
+The schema, the system prompt and the three-outcome failure taxonomy all existed to make a
+model's availability output safe. There is no such output now.
 
 ### 6.4 The explain request
 
-Same provider, no schema — the output is a sentence. On any failure it falls back to
-`fakeExplainer`, so the manager screen always has prose. The prompt receives the
-already-decided roster and is told to describe it, never to change it.
+No schema — the output is a sentence. On any failure it falls back to `fakeExplainer`, so
+the manager screen always has prose. The prompt receives the already-decided roster and is
+told to describe it, never to change it (#22).
 
 ---
 
-## 7. Evaluation — `evals/`
+## 7. ~~Evaluation — `evals/`~~ — removed with #38
 
-The parse step is the one place the decision doc claims AI is load-bearing, so it is the
-one place worth measuring. This is also what keeps the model choice reversible: a swap
-six months from now is "change one string, re-run, compare two tables" instead of a leap
-of faith.
+The eval existed to measure one thing: whether a model could turn a messy sentence into a
+14-slot answer without inventing availability, and whether it left unmentioned slots alone.
+Both questions belong to the parser. With no parser there is nothing to measure, so
+`evals/`, `jest.eval.config.js` and the `npm run eval` script are gone.
 
-```
-evals/cases.ts        hand-labelled cases: sentence + expected 14-slot answer
-evals/run.eval.ts     runs each case against each candidate, prints the table
-jest.eval.config.js   its own config: matches evals/, long testTimeout
-```
+Worth stating plainly, because it is the strongest argument for #38: **a tap cannot invent
+an answer the employee did not give.** The failure mode the eval was designed to catch —
+marking someone free who never said so, putting them on a shift they never agreed to — is
+not mitigated by the tap grid, it is structurally absent from it. The measurement problem
+disappeared along with the thing being measured.
 
-`npm run eval` runs jest against that second config — decision #34, no new dependency.
-The default config in §11 matches `__tests__/` only, so **`npm run verify` never picks up
-the eval**, which is what keeps verify offline and keyless. Results are printed with
-`console.log`, not asserted: an eval is a measurement, not a pass/fail.
-
-### 7.1 Candidates
-
-A cheap tier and a strong tier from each of OpenAI and Gemini — four models, roughly 180
-calls in total. Exact model names get confirmed against each provider's current docs when
-the harness is written, rather than recalled; they are renamed and retired faster than any
-training data keeps up.
-
-### 7.2 The gate, before any scoring
-
-**Can the candidate hold the dense 14-key contract at all?** A model that can't is
-disqualified rather than merely lower-scoring, because working around it would mean
-changing the wire format — the one thing built to stay stable, and the only change in
-this design that ripples through the validator, the merge logic and the tests.
-
-### 7.3 What is scored
-
-Separately, never averaged into one number:
-
-| Metric | Why it stands alone |
-| --- | --- |
-| **Schema validity** | Binary, via `parseWireResponse`. The validator we build anyway is the scoring gate |
-| **Invented availability** | Marked someone free who never said so. Puts a person on a shift they didn't agree to — the worst failure the system has |
-| **Invented unavailability** | Marked someone busy who never said so. Costs a gap. Annoying, not harmful |
-| **Unmentioned discipline** | On a sentence about one day, are the other 13 slots left `unmentioned`? This is the failure that silently wipes a week during an amendment. A model can look good on average and fail here |
-| **Consistency** | Each case run three times. Identical input giving different answers is a bad experience even with the review screen catching it |
-| **Latency and cost per call** | The bet is that submitting feels as cheap as a chat message |
-
-**Read the unmentioned column first.** Every current model will manage "not Thursday, but
-any weekend" — comprehension is not the discriminator. What separates them is resisting
-helpfulness: given "actually Saturday's off now", a weaker model tends to fill in the
-whole week rather than leaving thirteen slots alone. That is an instruction-following
-trait, and it is the one that costs a user their availability.
-
-### 7.4 Cases
-
-Twelve to twenty, hand-labelled. Hand-labelling is the real cost of this section. The
-set must include:
-
-- The doc's own example — *"not Thursday, but any weekend"*
-- An amendment naming one day only — *"actually Saturday's off now"* (the unmentioned test)
-- Preference separated from availability — *"I'd rather do evenings but I can do anything"*
-- An exception clause — *"any day except Wednesday, and weekends evenings only"*
-- A time that must round to a slot — *"free after 3 on Thursday"*
-- Self-contradiction — *"I can do Monday — actually no, not Monday"*
-- Whole week — *"I'm free all week"*
-- Not about scheduling — *"hi, is the rota out yet?"* → all `unmentioned`, no invented week
-- An unknowable reference — *"same as last week"* → must fail cleanly
-- **`DEMO_SUBMISSIONS` (§5.1)**, so a green eval also certifies the demo
-
-### 7.5 Recording the result
-
-The winner goes in two places, with different content:
-
-- **`decisions.md`** — which models were tested, the numbers, which was chosen and why.
-  It belongs under the existing "where AI earns its place" section, as evidence for the
-  argument already made there.
-- **`src/ai/modelConfig.ts` and §6.3** — the model ID, endpoint and parameters. One
-  source of truth for the implementation.
+Section numbers retained so every `§6.x` and `§7.x` reference elsewhere still resolves.
 
 ---
+
 
 ## 8. `src/ui/` — the design system
 
 Governed by the Design section of CLAUDE.md. `src/ui/tokens.ts` is the only source of
 colour, spacing and type; no screen contains a hex value, a pixel number or a font size.
+
+### 8.0 States are a tint-plus-ink pair, not a saturated fill
+
+Every state resolves to two values from `tokens.ts`: a `Tint` surface and a strong `ink`
+for the text and glyph on it (`toneStyle` in `tone.ts`). Saturated fills with white text
+were the first cut; tinted surfaces read brighter, let the label carry real typographic
+weight, and fixed a genuine defect — white on `submitted` amber measured **3.4:1**, below
+AA at the 13pt pill size. `submitted` was darkened to `#8A6200` at the same time, so every
+pair now clears AA.
+
+An `accent` blue carries primary actions and identity surfaces (avatars), which keeps the
+state palette exclusively about state.
 
 ### 8.1 Two states the palette had to gain
 
@@ -714,10 +610,15 @@ work" is a *stronger form of yes*, not a third category, so it belongs in the sa
 family. A separate hue would read as a separate idea and would compete with `confirmed`
 blue.
 
-**`short`** — deliberately the same red as `unavailable`. The two describe different
+**`short`** — deliberately the same rose as `unavailable`. The two describe different
 subjects (a person's answer vs a shift's deficit) and never need distinguishing inside a
 single component: the availability grid shows people, the coverage grid shows shifts. The
 colour-plus-label rule makes it unambiguous wherever they do appear on one screen.
+
+It is a **soft rose, not a warning red**. Fourteen chips of saturated red read as an error
+state, and "I can't work Saturday" is not an error — it is an ordinary answer. The whole
+palette is muted inks over pastel tints for the same reason: a full week of chips should
+read calm.
 
 **Partial vs empty is carried by text, not colour.** "1 of 2" and "0 of 2" are both
 `short`. Adding a second warning hue would collide with `submitted` amber, which the
@@ -727,16 +628,44 @@ manager screen already uses for anything waiting.
 
 - **Colour never alone.** Every slot in the availability grid carries a word, not just a
   fill: `Can't` / `Can` / `Prefer`. Same for coverage: `2 of 2` / `1 of 2`.
-- **48pt minimum.** Fourteen slots at 48pt is seven rows of two — roughly 340pt plus
-  spacing, so the employee's availability grid scrolls rather than compressing. Cells are
-  never shrunk to fit a screen.
+- **48pt minimum, 62pt for the availability chip.** It is the most-tapped control in the
+  app, so it is the largest. Naming the day once per row rather than in every cell buys
+  back the height that costs, so all seven days fit one screen without scrolling — which is
+  what makes the tap path faster than typing (#36). Cells are still never shrunk to fit.
 - **System fonts only**, no font loading, so there is no splash-blocking font state.
 
 ### 8.3 Components
 
 Small and presentational, taking a colour and a label — never a `Roster`:
 
-`SlotCell`, `WeekGrid`, `StatusPill`, `PrimaryButton`, `Card`.
+`SlotCell`, `WeekGrid`, `StatusPill`, `PrimaryButton`, `Card`, plus two the original list
+did not name:
+
+- **`Screen`** — the page frame (safe area, canvas, large title, scrolling body, pinned
+  footer). Every screen needs the same frame; duplicating it six times would be worse.
+- **`PersonCard`** — the launch screen's way into each user. Big, avatar, chevron, and it
+  sinks on touch rather than just dimming, which is what makes it read as a control rather
+  than a panel.
+
+`WeekGrid` takes **rows**, not a flat list of fourteen: one row per day, day named once on
+the left, sessions across, with an optional tap on the day name to set both at once.
+
+`Screen` uses React Native's own `SafeAreaView`, which 0.86 marks deprecated in favour of
+`react-native-safe-area-context`. That package is not installed and #33–35 commit this
+prototype to adding nothing, so the built-in is the right trade — at the cost of one
+startup warning. Installing the replacement is the upgrade path whenever a dependency
+becomes acceptable.
+
+**`tone.ts` holds the state→presentation mapping**: `toneColor`, plus `prefLabel`
+(`Can't`/`Can`/`Prefer`), `reasonLabel` (a `GapReason` in words), and `nextPref` (where a
+tap on a slot goes). These are declared as string-literal unions rather than imported from
+`src/domain/`, because §3 forbids that import — structural typing lets a screen pass a
+`SlotPref` or `GapReason` straight through with no cast. Without this the mapping would be
+copy-pasted into every screen, which is how the colour-plus-label rule gets broken.
+
+An **architecture test** enforces the rules `tsc` cannot see: no domain/data/ai import
+inside `src/ui/`, no hex literal outside `tokens.ts`, and no clock, storage or network in
+`src/domain/`.
 
 ---
 
@@ -749,31 +678,33 @@ desynchronise, and boot is a state rather than a special case:
 type Nav =
   | { at: 'loading' }
   | { at: 'launch' }
-  | { at: 'employee'; userId: UserId; screen: 'home' | 'capture' | 'review' }
+  | { at: 'employee'; userId: UserId; screen: 'home' | 'capture' | 'availability' }
   | { at: 'manager'; userId: UserId; screen: 'roster' }
 ```
 
 | File | Contents |
 | --- | --- |
 | `LoadingScreen.tsx` | Shown until `loadState()` resolves. Canvas background and the app name — no spinner needed at this size |
-| `LaunchScreen.tsx` | Four entry points; each employee card shows submitted / not submitted. **Reset demo** lives here (§9.1) |
-| `EmployeeHome.tsx` | My shifts (from `assignmentsVisibleTo` — empty before publish), confirm / decline with note, my availability grid, "add availability", back to launch |
-| `CaptureScreen.tsx` | `TextInput` + submit; `parsing…` state |
-| `ReviewScreen.tsx` | Draft grid, tap to cycle a slot, confirm. Also the parse-failure destination, with a banner and the raw text preserved |
+| `LaunchScreen.tsx` | Four entry points as `PersonCard`s; each employee shows submitted / not submitted. **Reset demo** lives here (§9.1) |
+| `EmployeeHome.tsx` | My shifts (from `assignmentsVisibleTo` — empty before publish), confirm / decline with note, my availability grid, "Pick my availability", back to launch |
+| ~~`CaptureScreen.tsx`~~ | **Removed with #38.** Was the sentence path |
+| `AvailabilityScreen.tsx` | The whole capture surface: day rows, tap a session to cycle, tap a day to set both, live picked-count, Clear all, save. Nothing is stored until Save (#3) |
 | `ManagerScreen.tsx` | `Week 31 · 2 of 3 submitted · closes Fri 18:00`, coverage grid, gap cards with reason + near-misses + decline notes, Fill the week / Re-run, Publish, the explanation sentence |
 
-`App.tsx` owns `Persisted`, `Nav`, and `reviewDraft: Availability | null`, and wires
-data + domain + ai. Back-to-launch resets that role's screen to its default.
+`App.tsx` owns `Persisted`, `Nav`, `draft: Availability | null` (the grid's live edit), and
+`refusedSlot` — which slot an amendment was refused on, so `EmployeeHome` can say why. None
+of the transient state is persisted. It wires data + domain + ai.
+
+`new Date().toISOString()` for `publish` is called here. That is the only clock in the app,
+which is what keeps #21 true. Back-to-launch resets that role's screen to its default.
 
 The manager screen calls `allocate` with `pinnedFor(roster)` — never a hand-assembled
 pinned list — and requests a fresh explanation whenever it renders a roster with
 assignments and `explanation === null`, which is precisely after a fill, a re-run, or a
 decline.
 
-**Voice input is the platform keyboard's dictation button** (decision #35). The
-`TextInput` receives text either way, which is exactly the doc's "voice is text with an
-extra step in front", at zero dependency cost — and it keeps the app runnable in Expo Go,
-which a native speech module would likely break.
+**There is no text input and no voice input** (#38). Availability is picked on the grid,
+which is the whole capture surface.
 
 ### 9.1 Reset
 
@@ -794,14 +725,13 @@ tested, which is why plain `ts-jest` suffices and no new library is needed.
 
 | File | Asserts |
 | --- | --- |
-| `week.test.ts` | 14 slot ids in fixed order; `slotLabel`; `emptySlots` is all `unavailable` |
-| `parseWire.test.ts` | Valid dense patch; `unmentioned` dropped; missing key, unknown key, bad enum value, `null`, string-instead-of-object, truncated JSON each return the right `ParseFailure.kind` |
-| `availability.test.ts` | Merge keeps prior values for unmentioned slots and overwrites mentioned ones; `rawText` appends; `applyManualEdit`; `submissionStatus` ignores the manager |
+| `week.test.ts` | 14 slot ids in fixed order; `slotLabel`; `slotDayLabel` and `slotPartLabel` recompose into `slotLabel` for all 14; `slotsByDay` is seven days of two covering every slot once; `emptySlots` is all `unavailable` and freshly allocated |
+| `availability.test.ts` | Merge keeps prior values for slots absent from the patch and overwrites present ones; `applyManualEdit`; `submissionStatus` ignores the manager |
 | `allocate.test.ts` | Same input twice → deep-equal output; `preferred` beats `available`; contract-ratio tiebreak; `employeeId` tiebreak; `headcount: 2` partially filled; **the manager is never assigned**; pinned assignments never move; declined pairs excluded; `orderSlotsByScarcity` respects declines; **each of the four `GapReason`s reachable**; `nearMisses` contents; a non-submitter is not a near miss; zero submissions → all gaps, reason `no-one-available` |
 | `roster.test.ts` | `emptyRoster`; **`pinnedFor` returns `[]` before publish and every assignment after**; `applyAllocation` replaces assignments and preserves `confirmed` status on pinned rows; `publish`; **`publish` twice keeps the first timestamp**; `confirmAssignment`; `declineAssignment` on a **pending** and on a **confirmed** assignment, both recording the decline; **the decline refills the reopened slot as `pending`, never re-offers it to the decliner, moves no other row, and leaves the slot short when nobody can cover**; `applyAllocation` and `declineAssignment` clear `explanation` while `confirmAssignment` preserves it; `assignmentsVisibleTo` returns `[]` before publish and the employee's rows after; all four `RosterState` values; `short` outranks `awaiting` |
 | `amend.test.ts` | Confirmed slot refuses the edit; pending slot auto-declines with the `"availability changed"` note; unrelated slot edits pass through; **the auto-decline refills from the amended record, not the stale one** |
 | `seed.test.ts` | **The demo invariant.** Seed + `DEMO_SUBMISSIONS` → allocate → `gaps.length === 0`, 11 assignments, manager unassigned, caps respected with the slack on Alex. Publish, confirm all → `confirmed`. Then decline `sun-am` → **the refill cannot cover it** → exactly one gap, `reason: 'all-at-contract-limit'`, `nearMisses: ['jo']`, note shown, week `short`, explanation cleared, every other row byte-identical. Then a manual Re-run changes nothing |
-| `fakeAi.test.ts` | `fakeParser` returns the right patch for each `DEMO_SUBMISSIONS` sentence and a non-empty patch on a miss; `fakeExplainer` is deterministic |
+| `fakeAi.test.ts` | `fakeExplainer` is deterministic, describes a covered week, names the reason and the person to call on a gap, covers all four `GapReason`s readably, and never emits `undefined` |
 
 `seed.test.ts` is what makes §5.1's seed numbers a tested artifact instead of a guess,
 and it is what fails loudly if someone retunes the demand template.
@@ -810,15 +740,14 @@ and it is what fails loudly if someone retunes the demand template.
 
 ## 11. Infrastructure to add first
 
-All three are missing today and block the verification step:
+Both are missing today and block the verification step:
 
 1. `package.json` scripts:
    ```json
    "verify": "tsc --noEmit && jest",
-   "test": "jest",
-   "eval": "jest --config jest.eval.config.js"
+   "test": "jest"
    ```
-2. `jest.config.js` — the default, offline, keyless run:
+2. `jest.config.js` — offline, keyless:
    ```js
    module.exports = {
      preset: 'ts-jest',
@@ -826,18 +755,15 @@ All three are missing today and block the verification step:
      testMatch: ['**/__tests__/**/*.test.ts'],
    }
    ```
-3. `jest.eval.config.js` — network, real keys, slow:
-   ```js
-   module.exports = {
-     preset: 'ts-jest',
-     testEnvironment: 'node',
-     testMatch: ['**/evals/**/*.eval.ts'],
-     testTimeout: 120000,
-   }
-   ```
 
-`jest` and `ts-jest` are already in `devDependencies`. Nothing new is installed — and per
-decisions #33–35, nothing new is installed anywhere else either.
+The `eval` script and `jest.eval.config.js` went with #38.
+
+`jest` and `ts-jest` are already in `devDependencies`. Nothing new is installed anywhere.
+
+**One thing TypeScript 6 changed:** it no longer auto-includes every package under
+`node_modules/@types`, so `tsconfig.json` needs `"types": ["jest", "node"]` or `describe`
+and `expect` are undefined. `@types/node` resolves anyway, transitively via React Native's
+own declarations, which makes the failure look stranger than it is.
 
 ---
 
@@ -860,11 +786,12 @@ Named, not solved:
 - **Screen-reader labelling beyond the colour+label rule** — the rule is honoured; a full
   accessibility pass is not attempted.
 - **Storage retry and conflict handling** — a failed write is logged and dropped.
-- **Automatic provider fallback on a refused request** — the app already degrades to the
-  manual grid on any parse failure, so a second provider would add complexity for no
-  user-visible gain.
-- **Prompt caching** — one short call per submission; below the point where it pays.
-- **A native speech SDK** — decision #35.
+- **LLM parsing of availability** — built, then removed. See #38 and decisions.md. Not
+  "we ran out of time": a measured decision that the tap grid is both faster and safer.
+- **Voice input of any kind** — went with the text field it dictated into (#38). No
+  keyboard dictation to support, and no native speech SDK.
+- **Prompt caching** — one short call per roster change, for the explainer only; below the
+  point where it pays.
 
 Known shortcuts, inherited from the README: the API key ships in the client
 (`EXPO_PUBLIC_*` is inlined into the bundle — a demo shortcut, not a secret), and
@@ -876,8 +803,11 @@ availability is on-device only.
 
 One thing, and it is open by design rather than undecided by omission:
 
-**Which model wins.** Answered by running §7. Until then the app runs on the fakes, and
-`src/ai/modelConfig.ts` is the only file waiting on the answer.
+**Which model writes the explanation sentence.** No longer gated on an eval — #38 removed
+the only claim that was worth measuring — so this is now a straight pick whenever a key
+exists. `src/ai/modelConfig.ts` is the one file waiting, and the app ships on
+`fakeExplainer` until then. Nothing in the loop, the tests or the demo depends on the
+answer.
 
 ---
 
@@ -893,7 +823,7 @@ invariant.
 **2. Keyless demo.** With `EXPO_PUBLIC_MODEL_API_KEY` unset, `npx expo start`, then walk
 the script:
 
-- *Act 1* — three employees submit; each sees a parsed draft and confirms. Manager shows
+- *Act 1* — three employees pick their availability on the grid and save. Manager shows
   `3 of 3 submitted`, Fill the week → **zero gaps** and an explanation sentence. Publish.
   Each employee accepts. The week reads **confirmed**.
 - *Act 2* — one employee declines `sun-am` with a note. The refill (#15) runs
@@ -908,9 +838,13 @@ the script:
 - *Reset* — the launch screen's Reset demo returns to a clean state, so the whole thing
   can be run again.
 
-**3. Keyed check.** Once §7 has a winner and a key is set: resubmit one sentence and get
-a real parse and a real explanation. Then enable airplane mode and submit again — the
-banner appears, the grid opens, the raw text is preserved, and submission still succeeds.
-
-**4. Determinism.** Press Re-run twice with no input change and confirm the roster is
+**3. Determinism.** Press Re-run twice with no input change and confirm the roster is
 identical both times.
+
+**4. Offline.** Turn on airplane mode and walk the whole of Act 1. Everything must work:
+with #38 the capture path touches no network at all, and the only call left — the
+explanation sentence — falls back to `fakeExplainer`. Nothing an employee does can fail on
+a bad connection, which is what the old parse-failure fallback (#7) existed to approximate.
+
+The keyed check that used to sit here is gone with §7: there is no parse to compare against
+a real model.

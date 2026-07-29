@@ -1,30 +1,51 @@
-import { StyleSheet, View } from 'react-native'
+import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { SlotCell, type SlotCellProps } from './SlotCell'
-import { space } from './tokens'
+import { color, hitTargetLg, radiusSm, space, text } from './tokens'
 
 export type WeekGridCell = SlotCellProps & { key: string }
 
-/**
- * Lays cells out two per row. Given slots in day-major order (morning then evening), that
- * puts one day on each row without the grid needing to know what a weekday is.
- *
- * It does not scroll itself — the screen owns that, because fourteen cells at the minimum
- * tap target exceed a phone screen and cells are never shrunk to fit (#8.2).
- */
-export function WeekGrid({ cells }: { cells: WeekGridCell[] }) {
-  const rows: WeekGridCell[][] = []
-  for (let i = 0; i < cells.length; i += 2) rows.push(cells.slice(i, i + 2))
+export type WeekGridRow = {
+  key: string
+  /** 'Mon' — stated once per row rather than repeated in every cell. */
+  label: string
+  /** Optional: tap the day name to set the whole day at once. */
+  onLabelPress?: () => void
+  cells: WeekGridCell[]
+}
 
+/**
+ * One row per day, day name on the left, sessions across.
+ *
+ * Naming the day once removes fourteen redundant labels and turns the grid into something
+ * you scan down rather than read. It does not scroll itself — the screen owns that,
+ * because seven rows at `hitTargetLg` exceed a phone screen and cells are never shrunk to
+ * fit (#8.2).
+ */
+export function WeekGrid({ rows }: { rows: WeekGridRow[] }) {
   return (
     <View style={styles.grid}>
-      {rows.map((row, index) => (
-        <View key={row[0]?.key ?? `row-${index}`} style={styles.row}>
-          {row.map(({ key, ...cell }) => (
+      {rows.map((row) => (
+        <View key={row.key} style={styles.row}>
+          {row.onLabelPress === undefined ? (
+            <View style={styles.dayColumn}>
+              <Text style={styles.day}>{row.label}</Text>
+            </View>
+          ) : (
+            <Pressable
+              onPress={row.onLabelPress}
+              accessibilityRole="button"
+              accessibilityLabel={`Set the whole of ${row.label}`}
+              style={({ pressed }) => [styles.dayColumn, pressed ? styles.dayPressed : null]}
+            >
+              <Text style={styles.day}>{row.label}</Text>
+            </Pressable>
+          )}
+
+          {row.cells.map(({ key, ...cell }) => (
             <View key={key} style={styles.slot}>
               <SlotCell {...cell} />
             </View>
           ))}
-          {row.length === 1 ? <View style={styles.slot} /> : null}
         </View>
       ))}
     </View>
@@ -32,14 +53,16 @@ export function WeekGrid({ cells }: { cells: WeekGridCell[] }) {
 }
 
 const styles = StyleSheet.create({
-  grid: {
-    gap: space.sm,
+  grid: { gap: space.sm },
+  row: { flexDirection: 'row', alignItems: 'stretch', gap: space.sm },
+  dayColumn: {
+    width: 52,
+    minHeight: hitTargetLg,
+    borderRadius: radiusSm,
+    alignItems: 'flex-start',
+    justifyContent: 'center',
   },
-  row: {
-    flexDirection: 'row',
-    gap: space.sm,
-  },
-  slot: {
-    flex: 1,
-  },
+  dayPressed: { backgroundColor: color.canvas },
+  day: { ...text.headline, color: color.ink },
+  slot: { flex: 1 },
 })

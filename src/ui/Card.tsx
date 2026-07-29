@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
-import { color, radius, space, text } from './tokens'
+import { color, radius, shadow, space, text } from './tokens'
 
-/** A titled surface. The one grouping primitive the screens use. */
+/** A titled surface that sits above the canvas. The one grouping primitive screens use. */
 export function Card({ title, children }: { title?: string; children?: ReactNode }) {
   return (
-    <View style={styles.card}>
+    <View style={[styles.card, shadow.card]}>
       {title === undefined ? null : <Text style={styles.title}>{title}</Text>}
       {children}
     </View>
@@ -16,13 +16,12 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: color.surface,
     borderRadius: radius,
-    borderWidth: 1,
-    borderColor: color.line,
     padding: space.md,
-    gap: space.sm,
+    gap: space.sm + space.xs,
   },
   title: {
-    ...text.label,
+    ...text.caption,
     color: color.muted,
+    textTransform: 'uppercase',
   },
 })

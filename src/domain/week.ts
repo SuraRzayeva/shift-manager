@@ -6,6 +6,9 @@ export const WEEK_ID = '2026-W31'
 /** Display only. Never parsed, never compared against a date. */
 export const DEADLINE_LABEL = 'closes Fri 18:00'
 
+/** Display only, so no screen has to pick WEEK_ID apart to render a heading. */
+export const WEEK_LABEL = 'Week 31'
+
 const WEEKDAYS: readonly Weekday[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
 const PARTS: readonly SlotPart[] = ['am', 'pm']
 
@@ -32,9 +35,33 @@ const DAY_LABEL: Record<Weekday, string> = {
 // second half of a day — see decisions.md ("Friday evening is one short") and §7.4.
 const PART_LABEL: Record<SlotPart, string> = { am: 'morning', pm: 'evening' }
 
+function split(slotId: SlotId): [Weekday, SlotPart] {
+  return slotId.split('-') as [Weekday, SlotPart]
+}
+
 export function slotLabel(slotId: SlotId): string {
-  const [day, part] = slotId.split('-') as [Weekday, SlotPart]
+  const [day, part] = split(slotId)
   return `${DAY_LABEL[day]} ${PART_LABEL[part]}`
+}
+
+/** 'Mon' — for a grid that names the day once per row instead of in every cell. */
+export function slotDayLabel(slotId: SlotId): string {
+  return DAY_LABEL[split(slotId)[0]]
+}
+
+/** 'Morning' — capitalised, because it stands alone as a cell heading. */
+export function slotPartLabel(slotId: SlotId): string {
+  const part = PART_LABEL[split(slotId)[1]]
+  return part.charAt(0).toUpperCase() + part.slice(1)
+}
+
+/** The seven days in order, each with its two slots. Drives the day-row grid. */
+export function slotsByDay(): { day: Weekday; label: string; slots: SlotId[] }[] {
+  return WEEKDAYS.map((day) => ({
+    day,
+    label: DAY_LABEL[day],
+    slots: PARTS.map((part) => `${day}-${part}` as SlotId),
+  }))
 }
 
 /**

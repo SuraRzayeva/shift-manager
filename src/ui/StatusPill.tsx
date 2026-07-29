@@ -1,17 +1,19 @@
 import { StyleSheet, Text, View } from 'react-native'
-import { color, radius, space, text } from './tokens'
-import { toneColor, type Tone } from './tone'
+import { radiusPill, space, text } from './tokens'
+import { toneStyle, type Tone } from './tone'
 
 /**
  * A small state badge: 'Draft', 'Awaiting replies', '2 of 3 submitted'.
  *
- * The label always states the condition in words, so the fill is reinforcement rather
- * than the only signal. Not interactive, so the 48pt rule does not apply.
+ * Tinted surface with strong text rather than a saturated fill — brighter, and it clears
+ * AA at this size, which white-on-amber did not.
  */
 export function StatusPill({ label, tone }: { label: string; tone: Tone }) {
+  const style = toneStyle[tone]
+
   return (
-    <View style={[styles.pill, { backgroundColor: toneColor[tone] }]}>
-      <Text style={styles.label} numberOfLines={1}>
+    <View style={[styles.pill, { backgroundColor: style.tint }]}>
+      <Text style={[styles.label, { color: style.ink }]} numberOfLines={1}>
         {label}
       </Text>
     </View>
@@ -21,12 +23,9 @@ export function StatusPill({ label, tone }: { label: string; tone: Tone }) {
 const styles = StyleSheet.create({
   pill: {
     alignSelf: 'flex-start',
-    borderRadius: radius,
-    paddingHorizontal: space.sm,
-    paddingVertical: space.xs,
+    borderRadius: radiusPill,
+    paddingHorizontal: space.sm + space.xs,
+    paddingVertical: space.xs + 2,
   },
-  label: {
-    ...text.label,
-    color: color.surface,
-  },
+  label: { ...text.label },
 })
