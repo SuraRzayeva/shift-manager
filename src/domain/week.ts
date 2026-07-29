@@ -3,8 +3,12 @@ import type { SlotId, SlotPart, SlotPref, Weekday } from './types'
 /** The one week this prototype plans. No clock is read anywhere in src/domain/. */
 export const WEEK_ID = '2026-W31'
 
-/** Display only. Never parsed, never compared against a date. */
-export const DEADLINE_LABEL = 'closes Fri 18:00'
+/**
+ * Display only. Never parsed, never compared against a date.
+ *
+ * No "closes" — every screen prefixes this with a clock glyph, which says it already.
+ */
+export const DEADLINE_LABEL = 'Fri 18:00'
 
 /** Display only, so no screen has to pick WEEK_ID apart to render a heading. */
 export const WEEK_LABEL = 'Week 31'

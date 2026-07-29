@@ -13,7 +13,7 @@ import {
 describe('WEEK_ID and DEADLINE_LABEL', () => {
   it('are fixed constants, not derived from a clock', () => {
     expect(WEEK_ID).toBe('2026-W31')
-    expect(DEADLINE_LABEL).toBe('closes Fri 18:00')
+    expect(DEADLINE_LABEL).toBe('Fri 18:00')
     expect(WEEK_LABEL).toBe('Week 31')
   })
 })

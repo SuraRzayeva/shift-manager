@@ -1,6 +1,11 @@
 /**
  * Icons, without an icon library.
  *
+ * Deliberately small. A sun/moon pair for Morning/Evening was tried and removed: `☀` is
+ * thin line art and `☾` is a heavy solid crescent, so side by side they looked like two
+ * different icon sets — and neither told you anything the word next to it did not. An icon
+ * that only decorates is worse than no icon.
+ *
  * `@expo/vector-icons` is not installed, and adding it would break two rules at once:
  * §12's commitment to no dependencies, and CLAUDE.md's "use system fonts, no custom font
  * loading" — an icon library *is* an icon font.
@@ -20,14 +25,11 @@
  * still holds (#8.2).
  */
 export const icon = {
-  morning: '☀︎', // ☀ thin sun
-  evening: '☾', // ☾ crescent
   can: '✓', // ✓
   prefer: '★', // ★
   cant: '✕', // ✕
   waiting: '◷', // ◷ quarter-clock — waiting, not an error
   short: '⚠︎', // ⚠ triangle
   call: '✆', // ✆ handset
-  chevronLeft: '‹', // ‹
-  chevronRight: '›', // ›
+  // Chevrons are drawn, not glyphs — see Chevron.tsx.
 } as const

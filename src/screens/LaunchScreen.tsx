@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native'
 import { submissionStatus } from '../domain/availability'
 import type { Availability, User, UserId } from '../domain/types'
 import { DEADLINE_LABEL, WEEK_LABEL } from '../domain/week'
-import { PersonCard, PrimaryButton, Screen, color, space, text } from '../ui'
+import { PersonCard, PrimaryButton, Screen, color, icon, space, text } from '../ui'
 
 type Props = {
   users: User[]
@@ -28,6 +28,7 @@ export function LaunchScreen({ users, availabilities, onOpenUser, onReset }: Pro
     <Screen
       title="Shifts"
       subtitle={`${WEEK_LABEL} · ${DEADLINE_LABEL}`}
+      subtitleGlyph={icon.waiting}
       footer={<ResetControl onReset={onReset} />}
     >
       <View style={styles.list}>
@@ -35,7 +36,12 @@ export function LaunchScreen({ users, availabilities, onOpenUser, onReset }: Pro
           <PersonCard
             name={manager.name}
             meta="Plans the week"
-            statusLabel={`${status.submitted} of ${status.total} in`}
+            statusLabel={
+              status.submitted === status.total
+                ? `All ${status.total} in`
+                : `${status.submitted} of ${status.total} in`
+            }
+            statusGlyph={status.submitted === status.total ? icon.can : icon.waiting}
             statusTone={status.submitted === status.total ? 'covered' : 'submitted'}
             onPress={() => onOpenUser(manager.id)}
           />
@@ -48,7 +54,8 @@ export function LaunchScreen({ users, availabilities, onOpenUser, onReset }: Pro
             key={employee.id}
             name={employee.name}
             meta={`${employee.contractShifts} shifts a week`}
-            statusLabel={submitted.has(employee.id) ? 'Availability in' : 'Not sent yet'}
+            statusLabel={submitted.has(employee.id) ? 'Availability in' : 'Waiting'}
+            statusGlyph={submitted.has(employee.id) ? icon.can : icon.waiting}
             statusTone={submitted.has(employee.id) ? 'covered' : 'submitted'}
             onPress={() => onOpenUser(employee.id)}
           />

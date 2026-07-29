@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import {
+  Animated,
   Platform,
   Pressable,
   SafeAreaView,
@@ -9,6 +10,9 @@ import {
   Text,
   View,
 } from 'react-native'
+import { Chevron } from './Chevron'
+import { Icon } from './Icon'
+import { useEnterTransition } from './motion'
 import { icon } from './icons'
 import { color, space, text } from './tokens'
 
@@ -16,6 +20,8 @@ type Props = {
   /** Large iOS-style page title. */
   title?: string
   subtitle?: string
+  /** A glyph before the subtitle, sized independently of it. */
+  subtitleGlyph?: string
   /** Rendered under the subtitle, before the body — for a status pill. */
   badge?: ReactNode
   /** Renders a back chevron top-left. Omit on the root screen. */
@@ -41,14 +47,21 @@ type Props = {
 export function Screen({
   title,
   subtitle,
+  subtitleGlyph,
   badge,
   onBack,
   backLabel = 'Back',
   children,
   footer,
 }: Props) {
+  // A fade-and-rise on mount, so moving between screens reads as a transition rather than
+  // a cut. There is no router here, so this is the only thing standing in for one.
+  const enter = useEnterTransition()
+  const rise = enter.interpolate({ inputRange: [0, 1], outputRange: [10, 0] })
+
   return (
     <SafeAreaView style={styles.safe}>
+      <Animated.View style={[styles.fill, { opacity: enter, transform: [{ translateY: rise }] }]}>
       <ScrollView
         contentContainerStyle={styles.body}
         keyboardShouldPersistTaps="handled"
@@ -63,7 +76,7 @@ export function Screen({
             hitSlop={16}
             style={({ pressed }) => [styles.back, pressed ? styles.backPressed : null]}
           >
-            <Text style={styles.chevron}>{icon.chevronLeft}</Text>
+            <Chevron direction="left" size={10} weight={2.5} color={color.accent} />
             <Text style={styles.backLabel}>{backLabel}</Text>
           </Pressable>
         )}
@@ -71,18 +84,27 @@ export function Screen({
         {title === undefined ? null : (
           <View style={styles.header}>
             <Text style={styles.title}>{title}</Text>
-            {subtitle === undefined ? null : <Text style={styles.subtitle}>{subtitle}</Text>}
+            {subtitle === undefined ? null : (
+              <View style={styles.subtitleRow}>
+                {subtitleGlyph === undefined ? null : (
+                  <Icon glyph={subtitleGlyph} size="md" color={color.muted} />
+                )}
+                <Text style={styles.subtitle}>{subtitle}</Text>
+              </View>
+            )}
             {badge}
           </View>
         )}
         {children}
       </ScrollView>
+      </Animated.View>
       {footer === undefined ? null : <View style={styles.footer}>{footer}</View>}
     </SafeAreaView>
   )
 }
 
 const styles = StyleSheet.create({
+  fill: { flex: 1 },
   safe: {
     flex: 1,
     backgroundColor: color.canvas,
@@ -98,11 +120,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
-    gap: space.xs,
+    gap: space.xs + 1,
     marginBottom: -space.sm,
   },
   backPressed: { opacity: 0.5 },
-  chevron: { fontSize: 30, lineHeight: 32, color: color.accent, marginTop: -3 },
   backLabel: { ...text.body, color: color.accent },
   header: {
     gap: space.sm,
@@ -110,6 +131,7 @@ const styles = StyleSheet.create({
     paddingBottom: space.xs,
   },
   title: { ...text.largeTitle, color: color.ink },
+  subtitleRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs + 2 },
   subtitle: { ...text.body, color: color.muted },
   footer: {
     paddingHorizontal: space.md,

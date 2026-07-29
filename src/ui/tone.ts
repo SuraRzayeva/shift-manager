@@ -70,7 +70,9 @@ export const prefLabel: Record<PrefTone, string> = {
 
 /** A glyph reinforcing the word, so the state is legible at a glance while scanning. */
 export const prefGlyph: Record<PrefTone, string> = {
-  unavailable: icon.cant,
+  // No glyph on the resting state. A big ✕ on every unpicked cell made an untouched week
+  // look like fourteen rejections rather than a blank form.
+  unavailable: '',
   available: icon.can,
   preferred: icon.prefer,
 }

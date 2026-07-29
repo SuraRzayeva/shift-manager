@@ -13,19 +13,21 @@ export const color = {
   // each state is a pair: `ink` for text and glyphs, `Tint` for the surface behind it.
   // the inks are muted rather than saturated and the tints are pastel, so a full week of
   // chips reads calm; every pair still clears WCAG AA at label sizes.
-  available: "#14805C",
-  availableTint: "#E7F5EF",
-  preferred: "#0C6146", // a stronger form of available, not a separate idea
-  preferredTint: "#D9EDE4",
-  unavailable: "#B0546B", // a soft rose, not a warning red — this is someone's answer,
-  unavailableTint: "#FBEEF1", // not an error
+  // two shades of the same green, far enough apart to tell at a glance
+  available: "#18855F",
+  availableTint: "#E4F5EC",
+  preferred: "#084531", // a stronger form of yes — deeper, same hue family
+  preferredTint: "#C4E4D3",
+  // 'not available' is an ordinary answer, so it is quiet rather than coloured. It is the
+  // resting state of every chip, and 14 alarm-red cells on open read as 14 errors.
+  unavailable: "#79839A",
+  unavailableTint: "#EDF0F6",
   submitted: "#8E6A1A", // anything waiting: availability not yet planned,
   submittedTint: "#FBF3E2", // shift not yet confirmed
   confirmed: "#3660C9",
   confirmedTint: "#E9EEFC",
-  short: "#B0546B", // understaffed shift. deliberately the same rose as
-  shortTint: "#FBEEF1", // unavailable: different subject, and the label
-  // always says which
+  short: "#B0546B", // understaffed shift — the one state that IS a problem, so it is
+  shortTint: "#FBEEF1", // the only coloured-warning pair left
 } as const;
 
 export const space = { xs: 4, sm: 8, md: 16, lg: 24, xl: 32, xxl: 48 } as const;
@@ -40,6 +42,10 @@ export const text = {
   label: { fontSize: 13, fontWeight: "600" as const },
   caption: { fontSize: 12, fontWeight: "600" as const, letterSpacing: 0.4 },
 } as const;
+
+// Glyphs draw smaller than letters at the same font size, so icons get their own scale
+// rather than inheriting the text they sit beside.
+export const iconSize = { sm: 16, md: 19, lg: 23 } as const;
 
 export const radius = 16; // cards
 export const radiusSm = 12; // chips and inner elements

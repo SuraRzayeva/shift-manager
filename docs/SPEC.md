@@ -39,7 +39,7 @@ Read <https://docs.expo.dev/versions/v57.0.0/> before writing code (see AGENTS.m
 | 25 | **Model and provider deliberately undecided** for the explainer | No key available, and prose quality is no longer a load-bearing claim, so there is nothing worth an eval. The app ships on `fakeExplainer` |
 | 26 | ~~Eval scores **invented availability separately** from invented unavailability~~ | **Withdrawn with #38.** Both failure modes belonged to the parser. A tap cannot invent an answer the employee did not give — which is the strongest thing to be said for it |
 | 27 | `preferred` is a **deeper shade of the available green** | It's a stronger form of "yes", not a third category. A third hue would compete with `confirmed` blue |
-| 28 | `short` **reuses the unavailable red**; partial vs empty is shown in **text** | Person-states and shift-states never need comparing inside one component, and the colour+label rule makes it unambiguous |
+| 28 | `short` is the **only coloured-warning state**; `unavailable` is neutral | Revised while building it: sharing a colour said "you can't work Saturday" and "this shift is understaffed" were the same kind of fact. They are not. One is an ordinary answer and the resting value of every chip; the other is a problem. See §8.1 |
 | 29 | `explanation` is **cleared whenever coverage changes** | Otherwise the AI's sentence describes a roster that no longer exists — a stale line on stage during Act 2 |
 | 30 | `publish` is **idempotent**; there is no second publish | Once the roster is out, later fills are visible immediately. A "republish" step would carry no meaning |
 | 31 | Employees see **no assignments before publish** | The manager's draft is private. Enforced in domain, not left to a screen |
@@ -163,7 +163,8 @@ rule is about *AsyncStorage*, and `seed.ts` is pure data with no I/O in it.
 
 ```ts
 export const WEEK_ID: string                       // '2026-W31'
-export const DEADLINE_LABEL: string                // 'closes Fri 18:00' — display only
+export const DEADLINE_LABEL: string                // 'Fri 18:00' — display only; screens
+                                                   // prefix a clock glyph for 'closes'
 export const WEEK_LABEL: string                    // 'Week 31' — display only, so no screen
                                                    // has to pick WEEK_ID apart
 export const SLOT_IDS: readonly SlotId[]           // 14, fixed order mon-am … sun-pm
@@ -610,15 +611,20 @@ work" is a *stronger form of yes*, not a third category, so it belongs in the sa
 family. A separate hue would read as a separate idea and would compete with `confirmed`
 blue.
 
-**`short`** — deliberately the same rose as `unavailable`. The two describe different
-subjects (a person's answer vs a shift's deficit) and never need distinguishing inside a
-single component: the availability grid shows people, the coverage grid shows shifts. The
-colour-plus-label rule makes it unambiguous wherever they do appear on one screen.
+**`short`** — a soft rose, and now the **only** coloured-warning pair in the palette.
 
-It is a **soft rose, not a warning red**. Fourteen chips of saturated red read as an error
-state, and "I can't work Saturday" is not an error — it is an ordinary answer. The whole
-palette is muted inks over pastel tints for the same reason: a full week of chips should
-read calm.
+It originally shared its colour with `unavailable`, on the reasoning that person-states and
+shift-states never need comparing inside one component. Opening the picker on an untouched
+week disproved that: fourteen rose chips reading "Can't" looked like fourteen rejections, or
+fourteen errors, when in fact the employee had said nothing at all.
+
+So **`unavailable` is now neutral grey** — it is the resting value of every chip, and a
+resting state should not be coloured. It also carries **no glyph**, because a ✕ on every
+unpicked cell compounded the same false impression. `short` keeps the rose, because an
+understaffed shift genuinely is a problem.
+
+`available` and `preferred` are two clearly separated shades of one green (#27), so the
+three states read as *nothing yet → yes → keen* rather than three unrelated colours.
 
 **Partial vs empty is carried by text, not colour.** "1 of 2" and "0 of 2" are both
 `short`. Adding a second warning hue would collide with `submitted` amber, which the
@@ -646,6 +652,19 @@ did not name:
 - **`PersonCard`** — the launch screen's way into each user. Big, avatar, chevron, and it
   sinks on touch rather than just dimming, which is what makes it read as a control rather
   than a panel.
+- **`Chevron`** — drawn from two rotated borders, not a glyph. The Unicode guillemets are
+  small by design, so reaching a usable size meant scaling them ~1.7×, which clipped them
+  into a fat slash. Any purely geometric icon should be drawn rather than scaled out of a
+  typeface.
+- **`Icon`** — see §8.4.
+- **`WeekSkeleton`** — an *illustration* of the grid for the empty state, not a replica. The
+  first version mirrored the real grid exactly and people tried to tap it, never reaching
+  the button below; it is now three short rows at half the tap height, with the action
+  placed **above** it.
+
+`SlotCell` takes a **`passive`** flag that makes a chip recede. `EmployeeHome` uses it so
+one grid can carry two things at once — availability as context, allocation as the subject —
+without a legend doing all the work.
 
 `WeekGrid` takes **rows**, not a flat list of fourteen: one row per day, day named once on
 the left, sessions across, with an optional tap on the day name to set both at once.
@@ -667,6 +686,42 @@ An **architecture test** enforces the rules `tsc` cannot see: no domain/data/ai 
 inside `src/ui/`, no hex literal outside `tokens.ts`, and no clock, storage or network in
 `src/domain/`.
 
+### 8.3a Motion — `motion.ts`
+
+All on the native driver, so it stays smooth while the allocator runs. Deliberately short:
+anything past ~250ms on a tap reads as lag rather than polish.
+
+- **Screen enter** — fade and a 10pt rise. With no router (§12), this is the only thing
+  standing in for a transition.
+- **Spring press** on cards, buttons and chips. `Pressable`'s own `pressed` flag flips
+  instantly, which reads as a flicker on a large surface; a spring gives it weight.
+- **Change pulse** on availability chips — a tap needs a visible consequence beyond the
+  colour swap, because the tints are deliberately soft.
+- **Skeleton breathe** for the empty state.
+
+`LayoutAnimation` is avoided on purpose: its support under the new architecture in RN 0.86
+is unreliable, and every effect here is achievable with `Animated`.
+
+### 8.4 Icons without an icon library — `icons.ts`
+
+`@expo/vector-icons` would break two rules at once: #33's no-dependencies commitment, and
+CLAUDE.md's "system fonts, no custom font loading" — an icon library *is* an icon font.
+
+So `icons.ts` holds Unicode symbols from the Basic Multilingual Plane, which the system
+font draws as monochrome glyphs and which therefore take `color` like any other text.
+Every glyph was **rendered on device and inspected** before being adopted; two traps make
+that non-optional:
+
+- **VARIATION SELECTOR-15 (`U+FE0E`) is load-bearing.** Without it iOS draws `U+2600` as a
+  colour emoji sun; with it, thin line art.
+- **Nothing above `U+FFFF`.** Emoji proper (📅 👥 🔔) render in colour, ignore `color`, and
+  sit on a different baseline. They are not usable as UI icons.
+
+Icons never replace a state word — they reinforce it, so the colour-plus-label rule holds.
+Where they *do* replace text it is a label, not a state: `◷ Fri 18:00` instead of "closes
+Fri 18:00" (hence `DEADLINE_LABEL` dropping the word), and `✆ Jo` instead of "Worth
+calling: Jo".
+
 ---
 
 ## 9. `src/screens/` and `App.tsx`
@@ -686,10 +741,10 @@ type Nav =
 | --- | --- |
 | `LoadingScreen.tsx` | Shown until `loadState()` resolves. Canvas background and the app name — no spinner needed at this size |
 | `LaunchScreen.tsx` | Four entry points as `PersonCard`s; each employee shows submitted / not submitted. **Reset demo** lives here (§9.1) |
-| `EmployeeHome.tsx` | My shifts (from `assignmentsVisibleTo` — empty before publish), confirm / decline with note, my availability grid, "Pick my availability", back to launch |
+| `EmployeeHome.tsx` | **One merged week grid**: the employee's own availability recedes (`passive`), the shifts they were given come forward, and accepting one is a tap on the day itself. Declining is a separate compact list — destructive and note-bearing, so never the same tap that accepts. Empty state is an illustrative skeleton with the action above it |
 | ~~`CaptureScreen.tsx`~~ | **Removed with #38.** Was the sentence path |
 | `AvailabilityScreen.tsx` | The whole capture surface: day rows, tap a session to cycle, tap a day to set both, live picked-count, Clear all, save. Nothing is stored until Save (#3) |
-| `ManagerScreen.tsx` | `Week 31 · 2 of 3 submitted · closes Fri 18:00`, coverage grid, gap cards with reason + near-misses + decline notes, Fill the week / Re-run, Publish, the explanation sentence |
+| `ManagerScreen.tsx` | `Week 31 · 2 of 3 submitted · ◷ Fri 18:00`, coverage grid, gap cards with reason + near-misses + decline notes, Fill the week / Re-run, Publish, the explanation sentence |
 
 `App.tsx` owns `Persisted`, `Nav`, `draft: Availability | null` (the grid's live edit), and
 `refusedSlot` — which slot an amendment was refused on, so `EmployeeHome` can say why. None

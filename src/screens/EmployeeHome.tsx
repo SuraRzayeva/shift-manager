@@ -1,25 +1,23 @@
 import { useState } from 'react'
 import { StyleSheet, Text, TextInput, View } from 'react-native'
 import type { Assignment, Availability, SlotId, User } from '../domain/types'
-import {
-  DEADLINE_LABEL,
-  WEEK_LABEL,
-  slotLabel,
-  slotPartLabel,
-  slotsByDay,
-} from '../domain/week'
+import { DEADLINE_LABEL, WEEK_LABEL, slotLabel, slotPartLabel, slotsByDay } from '../domain/week'
 import {
   Card,
+  Icon,
   PrimaryButton,
   Screen,
   StatusPill,
   WeekGrid,
+  WeekSkeleton,
   color,
+  icon,
   prefGlyph,
   prefLabel,
   radius,
   space,
   text,
+  type Tone,
   type WeekGridRow,
 } from '../ui'
 
@@ -38,6 +36,18 @@ type Props = {
   onBack: () => void
 }
 
+/**
+ * One week, one grid.
+ *
+ * Shifts and availability used to be separate: a stack of large per-shift cards above the
+ * availability grid, which meant the same Tuesday appeared twice and accepting a shift
+ * happened nowhere near the week it belonged to. Now the grid carries both — the
+ * employee's own availability recedes (`passive`), the shifts they were actually given come
+ * forward, and accepting one is a tap on the day itself.
+ *
+ * Declining stays out of the grid deliberately. It is destructive and takes an optional
+ * note, so it cannot be a single tap on the same target that accepts.
+ */
 export function EmployeeHome({
   user,
   availability,
@@ -52,26 +62,44 @@ export function EmployeeHome({
   const [declining, setDeclining] = useState<SlotId | null>(null)
   const [note, setNote] = useState('')
 
-  const confirmedSlots = new Set(
-    shifts.filter((s) => s.status === 'confirmed').map((s) => s.slotId),
-  )
+  const assignmentAt = (slotId: SlotId) => shifts.find((s) => s.slotId === slotId)
 
   const rows: WeekGridRow[] = slotsByDay().map(({ day, label, slots }) => ({
     key: day,
     label,
     cells: slots.map((slotId) => {
+      const assignment = assignmentAt(slotId)
       const pref = availability?.slots[slotId] ?? 'unavailable'
+      const base = { key: slotId, title: slotPartLabel(slotId) }
+
+      // Confirmed: settled, and not tappable. Changing it means declining it below (#24).
+      if (assignment?.status === 'confirmed') {
+        return { ...base, value: 'Working', glyph: icon.can, tone: 'confirmed' as Tone }
+      }
+
+      // Given but unanswered: the one thing on this screen that wants an action.
+      if (assignment?.status === 'pending') {
+        return {
+          ...base,
+          value: 'Accept?',
+          glyph: icon.waiting,
+          tone: 'submitted' as Tone,
+          onPress: () => onConfirm(slotId),
+        }
+      }
+
       return {
-        key: slotId,
-        title: slotPartLabel(slotId),
+        ...base,
         value: prefLabel[pref],
         glyph: prefGlyph[pref],
-        tone: pref,
-        locked: confirmedSlots.has(slotId),
+        tone: pref as Tone,
+        passive: true,
         onPress: () => onAmend(slotId),
       }
     }),
   }))
+
+  const pending = shifts.filter((s) => s.status === 'pending').length
 
   return (
     <Screen
@@ -79,38 +107,60 @@ export function EmployeeHome({
       backLabel="Start"
       title={user.name}
       subtitle={`${WEEK_LABEL} · ${DEADLINE_LABEL}`}
-      footer={
-        <PrimaryButton
-          label={availability === null ? 'Pick my availability' : 'Change my availability'}
-          onPress={onPickAvailability}
-        />
+      subtitleGlyph={icon.waiting}
+      badge={
+        shifts.length === 0 ? undefined : (
+          <StatusPill
+            label={pending === 0 ? 'All shifts confirmed' : `${pending} to accept`}
+            glyph={pending === 0 ? icon.can : icon.waiting}
+            tone={pending === 0 ? 'confirmed' : 'submitted'}
+          />
+        )
       }
     >
-      <Card title="My shifts">
-        {shifts.length === 0 ? (
-          <Text style={styles.empty}>
-            Nothing yet — the rota has not been shared for this week.
-          </Text>
-        ) : (
-          shifts.map((shift, index) => (
-            <View
-              key={shift.slotId}
-              style={index === shifts.length - 1 ? styles.shiftLast : styles.shift}
-            >
-              <View style={styles.shiftHead}>
-                <Text style={styles.shiftName}>{slotLabel(shift.slotId)}</Text>
-                <StatusPill
-                  label={shift.status === 'confirmed' ? 'Confirmed' : 'Needs an answer'}
-                  tone={shift.status === 'confirmed' ? 'confirmed' : 'submitted'}
-                />
-              </View>
+      {availability === null ? (
+        <Card title="My availability">
+          <Text style={styles.empty}>Nothing sent yet — it takes a few taps.</Text>
+          {/* Button above the illustration: the previous order put a convincing-looking
+              grid first, so people tried to tap it and never reached the action. */}
+          <PrimaryButton label="Pick my availability" onPress={onPickAvailability} />
+          <WeekSkeleton />
+        </Card>
+      ) : (
+        <Card title="My week">
+          <WeekGrid rows={rows} />
 
-              {shift.status === 'pending' ? (
-                <PrimaryButton label="Accept" onPress={() => onConfirm(shift.slotId)} />
-              ) : null}
+          <View style={styles.legend}>
+            <Icon glyph={icon.waiting} size="sm" color={color.submitted} />
+            <Text style={styles.legendText}>your shift</Text>
+            <Icon glyph={icon.can} size="sm" color={color.available} />
+            <Text style={styles.legendText}>faint = your availability</Text>
+          </View>
 
+          {refusedSlot === null ? null : (
+            <View style={styles.refusedRow}>
+              <Icon glyph={icon.short} size="md" color={color.short} />
+              <Text style={styles.refused}>
+                {slotLabel(refusedSlot)} is confirmed — decline it below to change it.
+              </Text>
+            </View>
+          )}
+
+          <PrimaryButton
+            variant="plain"
+            label="Edit the whole week"
+            onPress={onPickAvailability}
+          />
+        </Card>
+      )}
+
+      {shifts.length === 0 ? null : (
+        <Card title="Can't make one?">
+          {shifts.map((shift) => (
+            <View key={shift.slotId}>
               {declining === shift.slotId ? (
-                <>
+                <View style={styles.declineOpen}>
+                  <Text style={styles.shiftName}>{slotLabel(shift.slotId)}</Text>
                   <TextInput
                     style={styles.note}
                     value={note}
@@ -120,6 +170,7 @@ export function EmployeeHome({
                     accessibilityLabel="Reason for declining"
                   />
                   <PrimaryButton
+                    glyph={icon.cant}
                     label="Send decline"
                     onPress={() => {
                       onDecline(shift.slotId, note.trim() === '' ? undefined : note.trim())
@@ -135,54 +186,39 @@ export function EmployeeHome({
                       setNote('')
                     }}
                   />
-                </>
+                </View>
               ) : (
-                <PrimaryButton
-                  variant="quiet"
-                  label="Can't make it"
-                  onPress={() => setDeclining(shift.slotId)}
-                />
+                <View style={styles.declineRow}>
+                  <Text style={styles.shiftName}>{slotLabel(shift.slotId)}</Text>
+                  <Text style={styles.declineLink} onPress={() => setDeclining(shift.slotId)}>
+                    Can't make it
+                  </Text>
+                </View>
               )}
             </View>
-          ))
-        )}
-      </Card>
-
-      <Card title="My availability">
-        {availability === null ? (
-          <Text style={styles.empty}>
-            You have not sent your availability yet. Pick it below — it takes a few taps.
-          </Text>
-        ) : (
-          <>
-            {refusedSlot === null ? (
-              <Text style={styles.hint}>Tap a session to change it.</Text>
-            ) : (
-              <Text style={styles.refused}>
-                {slotLabel(refusedSlot)} is confirmed — decline it above to change it.
-              </Text>
-            )}
-            <WeekGrid rows={rows} />
-          </>
-        )}
-      </Card>
+          ))}
+        </Card>
+      )}
     </Screen>
   )
 }
 
 const styles = StyleSheet.create({
   empty: { ...text.body, color: color.muted },
-  hint: { ...text.label, color: color.muted },
-  refused: { ...text.label, color: color.unavailable },
-  shift: {
+  legend: { flexDirection: 'row', alignItems: 'center', gap: space.xs + 2, flexWrap: 'wrap' },
+  legendText: { ...text.label, color: color.muted },
+  refusedRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs + 2 },
+  refused: { ...text.label, color: color.short, flex: 1 },
+  declineRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     gap: space.sm,
-    paddingBottom: space.md,
-    borderBottomWidth: 1,
-    borderBottomColor: color.line,
+    paddingVertical: space.xs,
   },
-  shiftLast: { gap: space.sm },
-  shiftHead: { gap: space.xs, alignItems: 'flex-start' },
-  shiftName: { ...text.headline, color: color.ink },
+  declineOpen: { gap: space.sm, paddingVertical: space.xs },
+  shiftName: { ...text.body, color: color.ink },
+  declineLink: { ...text.label, color: color.accent },
   note: {
     ...text.body,
     color: color.ink,

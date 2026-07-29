@@ -14,11 +14,13 @@ import type {
 import { DEADLINE_LABEL, WEEK_LABEL, slotLabel, slotPartLabel, slotsByDay } from '../domain/week'
 import {
   Card,
+  Icon,
   PrimaryButton,
   Screen,
   StatusPill,
   WeekGrid,
   color,
+  icon,
   radius,
   reasonLabel,
   space,
@@ -117,6 +119,7 @@ export function ManagerScreen({
       backLabel="Start"
       title={WEEK_LABEL}
       subtitle={DEADLINE_LABEL}
+      subtitleGlyph={icon.waiting}
       badge={<StatusPill label={STATE_LABEL[state]} tone={STATE_TONE[state]} />}
       footer={
         <View style={styles.actions}>
@@ -140,15 +143,19 @@ export function ManagerScreen({
           neutral card at the bottom it read as trivia; it is the manager's next action. */}
       {status.missing.length > 0 ? (
         <View style={styles.waiting}>
-          <Text style={styles.waitingCount}>
-            {status.missing.length} of {status.total} still to send availability
-          </Text>
-          <Text style={styles.waitingNames}>
-            Waiting on {joinNames(status.missing.map(nameOf))}
-          </Text>
+          <Icon glyph={icon.waiting} size="lg" color={color.submitted} />
+          <View style={styles.blockCopy}>
+            <Text style={styles.waitingCount}>
+              Waiting on {joinNames(status.missing.map(nameOf))}
+            </Text>
+            <Text style={styles.waitingNames}>
+              {status.missing.length} of {status.total} still to send
+            </Text>
+          </View>
         </View>
       ) : (
         <View style={styles.allIn}>
+          <Icon glyph={icon.can} size="lg" color={color.available} />
           <Text style={styles.allInText}>
             All {status.total} have sent their availability
           </Text>
@@ -171,13 +178,18 @@ export function ManagerScreen({
           <Card key={gap.slotId} title="Short">
             <View style={styles.gapHead}>
               <Text style={styles.gapTitle}>{slotLabel(gap.slotId)}</Text>
-              <StatusPill label={`${gap.shortfall} short`} tone="short" />
+              <StatusPill
+                glyph={icon.short}
+                label={`${gap.shortfall} short`}
+                tone="short"
+              />
             </View>
             <Text style={styles.body}>{reasonLabel[gap.reason]}</Text>
             {gap.nearMisses.length > 0 ? (
-              <Text style={styles.body}>
-                Worth calling: {joinNames(gap.nearMisses.map(nameOf))}
-              </Text>
+              <View style={styles.callRow}>
+                <Icon glyph={icon.call} size="md" color={color.accent} />
+                <Text style={styles.call}>{joinNames(gap.nearMisses.map(nameOf))}</Text>
+              </View>
             ) : null}
             {notes.map((decline) => (
               <Text key={decline.employeeId} style={styles.note}>
@@ -195,14 +207,20 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', gap: space.sm },
   action: { flex: 1 },
   waiting: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm + space.xs,
     backgroundColor: color.submittedTint,
     borderRadius: radius,
     padding: space.md,
-    gap: space.xs,
   },
+  blockCopy: { flex: 1, gap: 2 },
   waitingCount: { ...text.headline, color: color.submitted },
   waitingNames: { ...text.body, color: color.submitted },
   allIn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm + space.xs,
     backgroundColor: color.availableTint,
     borderRadius: radius,
     padding: space.md,
@@ -212,5 +230,7 @@ const styles = StyleSheet.create({
   body: { ...text.body, color: color.inkSoft },
   gapHead: { gap: space.xs, alignItems: 'flex-start' },
   gapTitle: { ...text.headline, color: color.ink },
+  callRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs + 2 },
+  call: { ...text.callout, color: color.accent },
   note: { ...text.body, color: color.inkSoft, fontStyle: 'italic' },
 })
