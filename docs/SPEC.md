@@ -469,18 +469,43 @@ Defining them in three places would guarantee they eventually disagree, and the 
 would surface on stage.
 
 Total `requiredHeadcount` must sit just under total employee capacity — coverable with
-slack, per decision #23. Exact numbers are tuned during implementation until
-`seed.test.ts` passes; that test is the guard, not a hope.
+slack, per decision #23. Exact numbers were tuned until `seed.test.ts` passed; that test
+is the guard, not a hope. **Resolved:**
+
+| | |
+| --- | --- |
+| Demand | 10 staffed sessions, 11 headcount (`fri-pm` needs 2) |
+| Capacity | Alex 6, Jo 2, Sam 4 = 12 — one shift of slack |
+| Act 1 result | Alex 5/6 weekday evenings · Sam 4/4 weekday mornings, `fri-pm`, `sun-am` · Jo 2/2 both Saturday sessions |
+
+Three properties make Act 2 work, and all three are load-bearing:
+
+- **The slack sits on Alex, who is unavailable at weekends.** Spare capacity anywhere else
+  would let the refill (#15) cover `sun-am`, and Act 2 would have no gap.
+- **`sun-am` goes to Sam because Sam marked it `preferred`.** That is what stops the
+  lexicographic tiebreak handing it to Jo, whose being at 2/2 is the whole point.
+- **Jo's cap equals Jo's staffed-slot count minus `sun-am`.** Jo fills both Saturday
+  sessions and is then at limit, which is what makes the reason
+  `all-at-contract-limit` rather than `all-declined` or `not-yet-allocated`.
+
+Four slots (`mon-am`, `wed-am`, `fri-am`, `sun-pm`) carry no demand — a small site does not
+staff every session. The manager's coverage grid therefore needs a **no-demand** rendering
+alongside covered and short (§8.2).
 
 ### 5.2 `storage.ts` (the only AsyncStorage surface)
 
+`Persisted` is **declared in `seed.ts`** and re-exported here, because `seedState()`
+returns it while `storage.ts` imports `seedState` — declaring it here would make the two
+files import each other. The public surface below is unchanged.
+
 ```ts
-export type Persisted = {
-  schemaVersion: 1
-  users: User[]
-  availabilities: Availability[]
-  roster: Roster
-}
+export type { Persisted } from './seed'
+// export type Persisted = {
+//   schemaVersion: 1
+//   users: User[]
+//   availabilities: Availability[]
+//   roster: Roster
+// }
 
 export async function loadState(): Promise<Persisted>   // reseeds on miss/version/parse error
 export async function saveState(state: Persisted): Promise<void>
@@ -772,7 +797,7 @@ tested, which is why plain `ts-jest` suffices and no new library is needed.
 | `allocate.test.ts` | Same input twice → deep-equal output; `preferred` beats `available`; contract-ratio tiebreak; `employeeId` tiebreak; `headcount: 2` partially filled; **the manager is never assigned**; pinned assignments never move; declined pairs excluded; `orderSlotsByScarcity` respects declines; **each of the four `GapReason`s reachable**; `nearMisses` contents; a non-submitter is not a near miss; zero submissions → all gaps, reason `no-one-available` |
 | `roster.test.ts` | `emptyRoster`; **`pinnedFor` returns `[]` before publish and every assignment after**; `applyAllocation` replaces assignments and preserves `confirmed` status on pinned rows; `publish`; **`publish` twice keeps the first timestamp**; `confirmAssignment`; `declineAssignment` on a **pending** and on a **confirmed** assignment, both recording the decline; **the decline refills the reopened slot as `pending`, never re-offers it to the decliner, moves no other row, and leaves the slot short when nobody can cover**; `applyAllocation` and `declineAssignment` clear `explanation` while `confirmAssignment` preserves it; `assignmentsVisibleTo` returns `[]` before publish and the employee's rows after; all four `RosterState` values; `short` outranks `awaiting` |
 | `amend.test.ts` | Confirmed slot refuses the edit; pending slot auto-declines with the `"availability changed"` note; unrelated slot edits pass through; **the auto-decline refills from the amended record, not the stale one** |
-| `seed.test.ts` | **The demo invariant.** Seed + `DEMO_SUBMISSIONS` → allocate → `gaps.length === 0`. Publish, confirm all. Then decline `sun-am` → exactly one gap, `reason: 'all-at-contract-limit'`. Then re-run with `pinnedFor` → only `sun-am` changes; every other row byte-identical |
+| `seed.test.ts` | **The demo invariant.** Seed + `DEMO_SUBMISSIONS` → allocate → `gaps.length === 0`, 11 assignments, manager unassigned, caps respected with the slack on Alex. Publish, confirm all → `confirmed`. Then decline `sun-am` → **the refill cannot cover it** → exactly one gap, `reason: 'all-at-contract-limit'`, `nearMisses: ['jo']`, note shown, week `short`, explanation cleared, every other row byte-identical. Then a manual Re-run changes nothing |
 | `fakeAi.test.ts` | `fakeParser` returns the right patch for each `DEMO_SUBMISSIONS` sentence and a non-empty patch on a miss; `fakeExplainer` is deterministic |
 
 `seed.test.ts` is what makes §5.1's seed numbers a tested artifact instead of a guess,
