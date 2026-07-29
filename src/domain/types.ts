@@ -56,7 +56,15 @@ export type Roster = {
   explanation: string | null // model prose, display only; cleared on any coverage change
 }
 
-export type GapReason = 'no-one-available' | 'all-declined' | 'all-at-contract-limit'
+export type GapReason =
+  | 'no-one-available'
+  | 'all-declined'
+  | 'all-at-contract-limit'
+  /**
+   * Someone could still take this slot — the allocator just has not run since the
+   * opening appeared. Reached after a decline, before Re-run. See SPEC §4.3.
+   */
+  | 'not-yet-allocated'
 
 export type Gap = {
   slotId: SlotId

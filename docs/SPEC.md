@@ -26,7 +26,7 @@ Read <https://docs.expo.dev/versions/v57.0.0/> before writing code (see AGENTS.m
 | 12 | Tie-break: `preferred` → lowest `assigned / contractShifts` → `employeeId` | A total order, so re-runs are byte-identical |
 | 13 | Per-employee **contract shifts** as a hard cap | Without it one eager employee takes all 14 slots, the fairness tiebreak is decorative, and gap reasons are unreachable |
 | 14 | Demand is a **seeded template with per-slot headcount** | Headcount > 1 makes "1 of 2 filled" — the actual understaffing state — representable |
-| 15 | `draft → published`; a decline **auto-reopens** the slot | The manager isn't a bottleneck on every decline; the reopened slot shows up as a gap |
+| 15 | `draft → published`; a decline **auto-reopens the slot and immediately refills it** | The manager isn't a bottleneck on any decline. If nobody else can cover, *then* it shows up as a gap |
 | 16 | Decline carries an **optional note**, displayed never parsed | The note is what tells the manager whether to chase or re-allocate |
 | 17 | Declines are recorded **on the roster** as a hard exclusion | Stops the allocator re-offering a refused slot without rewriting what the employee submitted |
 | 18 | Explicit **screen enum per role**, launch screen as root | Matches the demo: four entry points, log in, act, return to launch |
@@ -114,7 +114,11 @@ export type Roster = {
   explanation: string | null        // model prose, display only; cleared on any coverage change
 }
 
-export type GapReason = 'no-one-available' | 'all-declined' | 'all-at-contract-limit'
+export type GapReason =
+  | 'no-one-available'
+  | 'all-declined'
+  | 'all-at-contract-limit'
+  | 'not-yet-allocated'      // fillable, but the allocator has not run since the opening appeared
 
 export type Gap = {
   slotId: SlotId
@@ -266,18 +270,36 @@ the manager on the rota.
 **`computeGaps`** is a waterfall, which is what makes each `GapReason` reachable and
 `nearMisses` mean something concrete ("who do I call"):
 
+The pool starts from employees **not already working that slot** — they cannot fill a
+second opening in it.
+
 | Stage | Empties the pool → reason | `nearMisses` |
 | --- | --- | --- |
 | Employees not `unavailable` for the slot | `no-one-available` | everyone who marked it `unavailable` |
 | …minus those who declined it | `all-declined` | everyone who declined it |
 | …minus those at their contract limit | `all-at-contract-limit` | those at limit who were otherwise eligible |
+| nothing emptied the pool | `not-yet-allocated` | those who could still take it |
+
+`not-yet-allocated` covers a shortfall nothing else explains: the slot is short, but
+somebody could still cover it. It has to exist because gaps are derived on every render
+while `allocate` runs only on an event. Without it, either the gap would be suppressed —
+leaving `rosterState` reading `confirmed` over an understaffed week — or one of the other
+three reasons would have to lie about why. Its `nearMisses` are exactly the people the
+next run would draw from, which makes the gap card actionable rather than merely honest.
+
+Since #15 refills on every decline, the reachable path is now **new availability arriving
+after publish**: a previously impossible slot becomes coverable, and the reason tells the
+manager to press Re-run. A decline no longer produces this state — it either refills or
+lands on one of the three exhausted-pool reasons.
 
 Gaps are **always derived, never stored**. `allocate()` calls `computeGaps` internally,
 and the manager screen calls it again on every render — so a decline can't leave a stale
 gap snapshot behind.
 
 With zero submissions, every shift comes back as a gap with reason `no-one-available`
-and `nearMisses: []`. That is correct behaviour, not an edge case to guard against.
+and `nearMisses: []`. That is correct behaviour, not an edge case to guard against — and
+it is why `nearMisses` counts only employees who **submitted** and said no. Someone who
+never submitted has no answer to revisit, so they are not a near miss.
 
 ### 4.4 `availability.ts`
 
@@ -322,6 +344,7 @@ export function declineAssignment(
   roster: Roster,
   slotId: SlotId,
   employeeId: UserId,
+  ctx: AllocationContext,        // removes, records, then refills — see below
   note?: string,
 ): Roster
 
@@ -343,10 +366,30 @@ safe precisely because `allocate` was seeded with the pinned set and returns it 
 unchanged alongside the new rows — so a wholesale replace preserves every pinned
 assignment, including its `confirmed` status.
 
-**`declineAssignment` works on `pending` and `confirmed` alike.** It removes the
-assignment *and* appends a `Decline` — one function, so the exclusion can't be
-forgotten. Declining something already confirmed is the normal case: it is exactly what
-Act 2 of the demo does.
+**`declineAssignment` works on `pending` and `confirmed` alike.** It does three things in
+one function, so no caller can forget one of them (#17):
+
+1. Removes the assignment, reopening the slot.
+2. Appends a `Decline`, so the allocator never re-offers it to the same person.
+3. **Refills immediately**, by running `allocate` against `pinnedFor(roster)`.
+
+Step 3 is what makes #15's rationale true. Without it the manager *is* the bottleneck on
+every decline: the slot sits empty until somebody presses Re-run. Because the refill is
+seeded with the pinned set, it can only ever **add** — no existing row, pending or
+confirmed, can move (#11). If nobody else can cover the slot it stays short and surfaces
+as a gap with a reason, which is the Act 2 case.
+
+The refill is a re-run of the whole board, not just the reopened slot, so it also picks up
+any other outstanding gap it can now reach. That is the same "can only fill gaps"
+operation #11 already describes; scoping it to one slot would leave coverage on the table
+for no benefit.
+
+Declining something already confirmed is the normal case: it is exactly what Act 2 does.
+
+`declineAssignment` and `amendAvailability` therefore both take an `AllocationContext`
+(`shifts`, `users`, `availabilities`). `amendAvailability` substitutes the amended record
+into that context before refilling — handed the stale copy, the refill would read the
+employee's pre-amendment answer for every other slot it touches.
 
 **`applyAllocation` and `declineAssignment` both set `explanation: null`** — decision
 #29. Anything that changes who works when invalidates the sentence describing it.
@@ -381,6 +424,7 @@ export function amendAvailability(
   roster: Roster,
   slotId: SlotId,
   pref: SlotPref,
+  ctx: AllocationContext,
 ): { availability: Availability; roster: Roster; refused: boolean }
 ```
 
@@ -725,9 +769,9 @@ tested, which is why plain `ts-jest` suffices and no new library is needed.
 | `week.test.ts` | 14 slot ids in fixed order; `slotLabel`; `emptySlots` is all `unavailable` |
 | `parseWire.test.ts` | Valid dense patch; `unmentioned` dropped; missing key, unknown key, bad enum value, `null`, string-instead-of-object, truncated JSON each return the right `ParseFailure.kind` |
 | `availability.test.ts` | Merge keeps prior values for unmentioned slots and overwrites mentioned ones; `rawText` appends; `applyManualEdit`; `submissionStatus` ignores the manager |
-| `allocate.test.ts` | Same input twice → deep-equal output; `preferred` beats `available`; contract-ratio tiebreak; `employeeId` tiebreak; `headcount: 2` partially filled; **the manager is never assigned**; pinned assignments never move; declined pairs excluded; `orderSlotsByScarcity` respects declines; **each of the three `GapReason`s reachable**; `nearMisses` contents; zero submissions → all gaps, reason `no-one-available` |
-| `roster.test.ts` | `emptyRoster`; **`pinnedFor` returns `[]` before publish and every assignment after**; `applyAllocation` replaces assignments and preserves `confirmed` status on pinned rows; `publish`; **`publish` twice keeps the first timestamp**; `confirmAssignment`; `declineAssignment` on a **pending** and on a **confirmed** assignment, both recording the decline; `applyAllocation` and `declineAssignment` clear `explanation` while `confirmAssignment` preserves it; `assignmentsVisibleTo` returns `[]` before publish and the employee's rows after; all four `RosterState` values; `short` outranks `awaiting` |
-| `amend.test.ts` | Confirmed slot refuses the edit; pending slot auto-declines with the `"availability changed"` note; unrelated slot edits pass through |
+| `allocate.test.ts` | Same input twice → deep-equal output; `preferred` beats `available`; contract-ratio tiebreak; `employeeId` tiebreak; `headcount: 2` partially filled; **the manager is never assigned**; pinned assignments never move; declined pairs excluded; `orderSlotsByScarcity` respects declines; **each of the four `GapReason`s reachable**; `nearMisses` contents; a non-submitter is not a near miss; zero submissions → all gaps, reason `no-one-available` |
+| `roster.test.ts` | `emptyRoster`; **`pinnedFor` returns `[]` before publish and every assignment after**; `applyAllocation` replaces assignments and preserves `confirmed` status on pinned rows; `publish`; **`publish` twice keeps the first timestamp**; `confirmAssignment`; `declineAssignment` on a **pending** and on a **confirmed** assignment, both recording the decline; **the decline refills the reopened slot as `pending`, never re-offers it to the decliner, moves no other row, and leaves the slot short when nobody can cover**; `applyAllocation` and `declineAssignment` clear `explanation` while `confirmAssignment` preserves it; `assignmentsVisibleTo` returns `[]` before publish and the employee's rows after; all four `RosterState` values; `short` outranks `awaiting` |
+| `amend.test.ts` | Confirmed slot refuses the edit; pending slot auto-declines with the `"availability changed"` note; unrelated slot edits pass through; **the auto-decline refills from the amended record, not the stale one** |
 | `seed.test.ts` | **The demo invariant.** Seed + `DEMO_SUBMISSIONS` → allocate → `gaps.length === 0`. Publish, confirm all. Then decline `sun-am` → exactly one gap, `reason: 'all-at-contract-limit'`. Then re-run with `pinnedFor` → only `sun-am` changes; every other row byte-identical |
 | `fakeAi.test.ts` | `fakeParser` returns the right patch for each `DEMO_SUBMISSIONS` sentence and a non-empty patch on a miss; `fakeExplainer` is deterministic |
 
@@ -824,10 +868,15 @@ the script:
 - *Act 1* — three employees submit; each sees a parsed draft and confirms. Manager shows
   `3 of 3 submitted`, Fill the week → **zero gaps** and an explanation sentence. Publish.
   Each employee accepts. The week reads **confirmed**.
-- *Act 2* — one employee declines `sun-am` with a note. Manager shows **one gap**, with
-  reason `all-at-contract-limit`, the near-miss name, and the note — and a **freshly
-  written explanation**, not the one from Act 1. Re-run → only `sun-am` moves; every
-  other row is unchanged.
+- *Act 2* — one employee declines `sun-am` with a note. The refill (#15) runs
+  automatically and **cannot cover it**, so the manager shows **one gap**, with reason
+  `all-at-contract-limit`, the near-miss name, and the note — and a **freshly written
+  explanation**, not the one from Act 1. Re-run changes nothing, which is the point:
+  every other row is byte-identical.
+
+  This is why §5.1's numbers matter more than they look. With the refill in place, a
+  `sun-am` that *anyone* could cover would simply be filled and Act 2 would have no gap
+  card to show. `seed.test.ts` is what guarantees the slot is genuinely uncoverable.
 - *Reset* — the launch screen's Reset demo returns to a clean state, so the whole thing
   can be run again.
 
